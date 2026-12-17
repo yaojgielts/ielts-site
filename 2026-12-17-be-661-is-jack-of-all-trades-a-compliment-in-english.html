@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BE 661: Is &quot;Jack of All Trades&quot; a Compliment in English?</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            /* 不能用 overflow: hidden，否则 .lang-tabs 的 sticky 失效（会被当成滚动容器） */
+            overflow: visible;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .header .meta {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .audio-player {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #eee;
+        }
+
+        audio {
+            width: 100%;
+        }
+
+        .lang-fab {
+            position: fixed;
+            z-index: 100;
+            /* left/top 由脚本初始化到右下角，拖动时实时更新；fixed 故不随页面滚动 */
+        }
+
+        .lang-fab-btn {
+            width: 52px;
+            height: 52px;
+            border: none;
+            border-radius: 50%;
+            background: #667eea;
+            color: #fff;
+            font-size: 24px;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+            touch-action: none;  /* 交给指针事件处理拖动，避免触屏滚动时误拖 */
+            user-select: none;
+        }
+
+        .lang-fab-menu {
+            position: absolute;
+            bottom: 62px;
+            right: 0;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+            padding: 6px;
+            min-width: 150px;
+            display: none;
+        }
+
+        .lang-fab.open .lang-fab-menu {
+            display: block;
+        }
+
+        .lang-fab-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 9px 10px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+            color: #333;
+            text-align: left;
+        }
+
+        .lang-fab-item:hover {
+            background: #f0f0f0;
+        }
+
+        .lang-fab-item.active {
+            background: #667eea;
+            color: #fff;
+        }
+
+        .lang-fab-item .f {
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .paragraph {
+            margin-bottom: 25px;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .paragraph.active {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+            box-shadow: 0 2px 8px rgba(255, 193, 7, 0.2);
+        }
+
+        /* 广告/无文本片段：音频在播但文本里没有对应句子，亮出「即将继续」的那一段，
+           免得高亮停在旧句上看着像卡死 */
+        .paragraph.gap-next {
+            background: #eef2ff;
+            border-left-color: #94a3b8;
+        }
+
+        .paragraph.gap-next::before {
+            content: "广告或无文本片段 · 下面即将继续";
+            display: inline-block;
+            font-size: 12px;
+            color: #64748b;
+            background: #e2e8f0;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-bottom: 8px;
+        }
+
+        .original {
+            font-size: 18px;
+            font-weight: 500;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .sentence {
+            cursor: pointer;
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .sentence.played {
+            opacity: 0.55;
+        }
+
+        .sentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .translation {
+            font-size: 16px;
+            color: #444;
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            line-height: 1.85;
+            display: none;
+        }
+
+        .translation.visible {
+            display: block;
+        }
+
+        .lang-label {
+            display: inline-block;
+            font-size: 12px;
+            color: #888;
+            background: #eceff1;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        .tsentence {
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .tsentence.played {
+            opacity: 0.6;
+        }
+
+        .tsentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .controls {
+            padding: 15px 30px;
+            background: #f8f9fa;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5a6fd6;
+        }
+
+        .btn-secondary {
+            background: #e9ecef;
+            color: #495057;
+        }
+
+        .btn-secondary:hover {
+            background: #dee2e6;
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .speed-control select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .progress {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .footer {
+            padding: 20px 30px 28px;
+            border-top: 1px solid #eee;
+            color: #888;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .footer a {
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 8px;
+            }
+
+            .header, .controls {
+                padding: 12px;
+            }
+
+            /* 窄屏把内容区/段落/译文的左右内边距压到最小，让中英对照尽量一屏放下 */
+            .content {
+                padding: 12px 6px;
+            }
+
+            .paragraph {
+                padding: 10px 6px;
+            }
+
+            .translation {
+                padding: 8px 8px;
+            }
+
+            .original {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>BE 661: Is &quot;Jack of All Trades&quot; a Compliment in English?</h1>
+            <div class="meta">
+                <span>Source: Business English</span> |
+                <span>Date: 2026-12-17</span>
+                 | <a href="https://www.allearsenglish.com/fluencyscore" style="color: white;">Original Link</a>
+            </div>
+        </div>
+
+        <div class="audio-player">
+            <!-- 候选地址由脚本逐个赋给 audio.src，不在这里挂多条 <source>：
+                 native source 回退只在「取回硬错误」时前进，而我们实测的失败是连接挂死
+                 （raw 那边 1.8s 到 25s 超时都有可能），浏览器既不报错也不换源，得由脚本
+                 计时判定后主动中断重连，同时才能把「哪个源失败了」显示出来。 -->
+            <audio id="audio" controls>
+                Your browser does not support the audio element.
+            </audio>
+            <div class="audio-status" id="audioStatus" role="status"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-primary" id="playPauseBtn">Play</button>
+            <div class="speed-control">
+                <label>Speed:</label>
+                <select id="speedSelect">
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1" selected>1x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="2">2x</option>
+                </select>
+            </div>
+            <div class="progress" id="progress">0:00 / 0:00</div>
+        </div>
+
+        <div class="content" id="content">
+            <div class="paragraph"><div class="original"><span class="sentence" data-start="0.000" data-end="4.000" id="sentence-0">This is the Business English Podcast episode 661.</span> <span class="sentence" data-start="4.000" data-end="8.860" id="sentence-1">Is Jack of all trades a compliment in English?</span> <span class="sentence" data-start="8.860" data-end="13.440" id="sentence-2">Welcome to the Business English Podcast from All Ears English.</span> <span class="sentence" data-start="13.440" data-end="18.520" id="sentence-3">Get the English skills you need to achieve your dreams in global business.</span> <span class="sentence" data-start="18.520" data-end="28.300" id="sentence-4">For a presentation, a meeting, or your office party, this is real business English with your favorite American hosts, Lindsay and Aubrey.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="0">비즈니스 영어 팟캐스트 에피소드 661입니다.</span> <span class="tsentence" data-sentence="1">잭은 영어로 칭찬인가요?</span> <span class="tsentence" data-sentence="2">비즈니스 영어 팟캐스트에 오신 것을 환영합니다.</span> <span class="tsentence" data-sentence="3">글로벌 비즈니스에서 꿈을 이루기 위해 필요한 영어 기술을 습득하세요.</span> <span class="tsentence" data-sentence="4">프레젠테이션이나 회의 또는 사무실 파티를 위해, 이것은 당신의 가장 좋아하는 미국 호스트인 린디즈와 오브리에 대한 실제 비즈니스 영어입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="28.300" data-end="35.900" id="sentence-5">Welcome to you from Arizona and Colorado, USA.</span> <span class="sentence" data-start="35.900" data-end="36.900" id="sentence-6">Hello Lindsay.</span> <span class="sentence" data-start="36.900" data-end="37.900" id="sentence-7">How are you today?</span> <span class="sentence" data-start="37.900" data-end="38.900" id="sentence-8">Good, Aubrey.</span> <span class="sentence" data-start="38.900" data-end="39.900" id="sentence-9">How are you doing?</span> <span class="sentence" data-start="39.900" data-end="40.900" id="sentence-10">Excellent.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="5">미국 애리조나와 콜로라도에서 오신 것을 환영합니다.</span> <span class="tsentence" data-sentence="6">안녕하세요 랜디즈</span> <span class="tsentence" data-sentence="7">오늘 어때요?</span> <span class="tsentence" data-sentence="8">잘 됐어, 오브리</span> <span class="tsentence" data-sentence="9">안녕하세요?</span> <span class="tsentence" data-sentence="10">- 훌륭해요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="40.900" data-end="42.540" id="sentence-11">I have a question for you to start us out here.</span> <span class="sentence" data-start="42.540" data-end="44.540" id="sentence-12">All right.</span> <span class="sentence" data-start="44.540" data-end="49.100" id="sentence-13">What is the most random skill you&#x27;ve ever had to pick up for a job?</span> <span class="sentence" data-start="49.100" data-end="50.100" id="sentence-14">Oh my gosh.</span> <span class="sentence" data-start="50.100" data-end="51.100" id="sentence-15">Okay.</span> <span class="sentence" data-start="51.100" data-end="63.340" id="sentence-16">The craziest thing I had to do a couple years ago when I became the executor of my aunt&#x27;s estate, that just means you&#x27;re in charge of basically liquidating everything, selling everything that she owned and dealing with all the paperwork to close out stuff.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="11">여기서 시작할 수 있는 질문이 있어요.</span> <span class="tsentence" data-sentence="12">- 알았어</span> <span class="tsentence" data-sentence="13">당신이 취업에 필요한 가장 무작위적인 능력은 무엇일까요?</span> <span class="tsentence" data-sentence="14">오, 신여.</span> <span class="tsentence" data-sentence="15">- 알았어</span> <span class="tsentence" data-sentence="16">몇 년 전에 제가 할 수 있었던 가장 미친 짓은 의 재산을 집행하는 사람이 되었을 때, 그것은 당신이 기본적으로 모든 것을 처리할 책임이 있다는 것을 의미합니다. 그녀가 소유한 모든 것을 팔고 모든 서류를 처리하고 물건을 닫는 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="63.340" data-end="77.260" id="sentence-17">I had to learn like almost every rock on the planet, it felt like I had to hire a rock expert, fly her out, put her up in a hotel and have her in the house for four days straight, like 12 hour days.</span> <span class="sentence" data-start="77.260" data-end="82.220" id="sentence-18">And I had to follow her around and learn all these rocks so that then I could sell them.</span> <span class="sentence" data-start="82.220" data-end="83.580" id="sentence-19">She had like a rock collection, I assume, right?</span> <span class="sentence" data-start="83.580" data-end="85.340" id="sentence-20">Oh, no, no, not a collection, Aubrey.</span> <span class="sentence" data-start="85.340" data-end="88.220" id="sentence-21">She had a rock like junkyard.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="17">저는 지구상의 거의 모든 바위들처럼 공부를 해야 했습니다. 마치 바위 전문가를 고용하고, 그녀를 비행기로 데려다가 호텔에 올려놓고, 4일 연속으로 12시간 동안 집에 보내야 한다는 느낌을 받았습니다.</span> <span class="tsentence" data-sentence="18">저는 그녀를 따라다니며 돌들을 배워서 팔 수 있었습니다.</span> <span class="tsentence" data-sentence="19">그녀는 록 컬렉션을 가지고 있었겠죠?</span> <span class="tsentence" data-sentence="20">아우브리, 컬렉션이 아냐</span> <span class="tsentence" data-sentence="21">그녀는 쓰레기통 같은 돌을 가지고 있었다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="88.220" data-end="90.860" id="sentence-22">It was so much, so many rocks, Aubrey.</span> <span class="sentence" data-start="90.860" data-end="94.500" id="sentence-23">There were boxes piled to the ceiling all over her house full of rocks.</span> <span class="sentence" data-start="94.500" data-end="95.820" id="sentence-24">This is not a collection.</span> <span class="sentence" data-start="95.820" data-end="97.620" id="sentence-25">This was an insane amount of rocks.</span> <span class="sentence" data-start="97.620" data-end="102.740" id="sentence-26">I had to learn how to identify these rocks because the professional I hired was going home.</span> <span class="sentence" data-start="102.740" data-end="109.880" id="sentence-27">She was going to hand me a report and then I would have to negotiate sale of the rocks to these dealers.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="22">너무 많았어, 오브리</span> <span class="tsentence" data-sentence="23">그녀의 집 전체에 돌로 가득한 상자가 천장에 쌓여 있었다.</span> <span class="tsentence" data-sentence="24">이건 컬렉션이 아닙니다.</span> <span class="tsentence" data-sentence="25">엄청난 양의 돌이었죠.</span> <span class="tsentence" data-sentence="26">제가 고용한 전문가가 집으로 돌아가고 있었기 때문에 이런 돌들을 식별하는 법을 배워야 했습니다.</span> <span class="tsentence" data-sentence="27">그녀는 저에게 보고서를 전달하고 나서 저는 돌들을 이 딜러들에게 팔아야 한다고 했습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="109.880" data-end="111.360" id="sentence-28">It was insane.</span> <span class="sentence" data-start="111.360" data-end="112.360" id="sentence-29">It was insane.</span> <span class="sentence" data-start="112.360" data-end="116.200" id="sentence-30">When you were a kid, that was not when people said, what do you want to be when you grow up?</span> <span class="sentence" data-start="116.200" data-end="124.920" id="sentence-31">I wouldn&#x27;t say a rock expert, rock sales person, but actually it was really, it was horrible and it was awful and it was dirty and it was dusty, it was intense.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="28">미친 짓이었어</span> <span class="tsentence" data-sentence="29">미친 짓이었어</span> <span class="tsentence" data-sentence="30">네가 어렸을 때 사람들은 네가 어른이 되면 어떤 사람이 되고 싶은지 말하지 않았어.</span> <span class="tsentence" data-sentence="31">저는 록 전문가, 록 판매자라고 말할 수는 없지만 실제로는 정말 끔찍하고 끔찍했고 더럽고 먼지가 많았습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="124.920" data-end="130.280" id="sentence-32">There were days when I couldn&#x27;t even go to the bathroom for 12 hours because I was in the house and there&#x27;s no working bathroom.</span> <span class="sentence" data-start="130.280" data-end="134.800" id="sentence-33">It was crazy, but it was kind of refreshing and how immersive it was.</span> <span class="sentence" data-start="134.800" data-end="137.360" id="sentence-34">My life for that week was rocks.</span> <span class="sentence" data-start="137.360" data-end="138.360" id="sentence-35">That&#x27;s all it was.</span> <span class="sentence" data-start="138.360" data-end="139.360" id="sentence-36">Interesting.</span> <span class="sentence" data-start="139.360" data-end="148.040" id="sentence-37">It really became more simplistic, simpler times and that kind of pushed you a little bit toward being more of a jack of all trades, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="32">12시간 동안 화장실에 갈 수 없었던 날도 있었습니다. 제가 집에 있었고, 작업용 화장실도 없었기 때문입니다.</span> <span class="tsentence" data-sentence="33">말도 안되는 일이었지만, 신선하고 몰입감 넘치는 일이었습니다.</span> <span class="tsentence" data-sentence="34">그 주 내 삶은 바위였습니다.</span> <span class="tsentence" data-sentence="35">그게 전부였어</span> <span class="tsentence" data-sentence="36">흥미롭습니다.</span> <span class="tsentence" data-sentence="37">더 단순화되고, 더 단순한 시대가 되었죠. 그리고 그것은 여러분을 좀 더 모든 무역의 장인이 되도록 밀어붙였습니다. 그렇죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="148.040" data-end="150.000" id="sentence-38">I don&#x27;t know anything about any of those rocks.</span> <span class="sentence" data-start="150.000" data-end="156.120" id="sentence-39">The key is if you know how to learn a minimum viable amount, you can do okay in life.</span> <span class="sentence" data-start="156.120" data-end="157.120" id="sentence-40">Exactly.</span> <span class="sentence" data-start="157.120" data-end="162.400" id="sentence-41">Well, we got a really interesting question in our Q&amp;A actually about this expression.</span> <span class="sentence" data-start="162.400" data-end="169.760" id="sentence-42">Kin asked, is the expression jack of all trades negative or positive and does it always include master of none?</span> <span class="sentence" data-start="169.760" data-end="172.240" id="sentence-43">Do we always say jack of all trades, master of none?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="38">난 그 바위에 대해 아무것도 몰라요</span> <span class="tsentence" data-sentence="39">핵심은 최소한의 가능한 양을 배울 수 있다면, 당신은 인생에서 괜찮을 수 있다는 것입니다.</span> <span class="tsentence" data-sentence="40">- 맞아요</span> <span class="tsentence" data-sentence="41">이 표현에 대해 Q&amp;A에서 정말 흥미로운 질문이 있습니다.</span> <span class="tsentence" data-sentence="42">킨이 물었다. 모든 거래의 표현 jack은 부정적이거나 긍정적이며 항상 마스터를 포함합니까?</span> <span class="tsentence" data-sentence="43">우리는 항상 모든 직업의 장군, 어떤 직업의 주인이라고 말합니까?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="172.240" data-end="174.440" id="sentence-44">We had a really interesting conversation about it.</span> <span class="sentence" data-start="174.440" data-end="176.920" id="sentence-45">I said, oh, we need to talk about this on the podcast.</span> <span class="sentence" data-start="176.920" data-end="179.440" id="sentence-46">Yes, I&#x27;m so excited.</span> <span class="sentence" data-start="179.440" data-end="184.440" id="sentence-47">Some jobs lend themselves more to just the broad skills and generalists, right?</span> <span class="sentence" data-start="184.440" data-end="187.960" id="sentence-48">Some jobs are more specific around a specific skill.</span> <span class="sentence" data-start="187.960" data-end="188.960" id="sentence-49">We&#x27;re going to get into this today.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="44">우리는 그것에 대해 정말 흥미로운 대화를 했습니다.</span> <span class="tsentence" data-sentence="45">제가 말했죠, 오, 우리는 포드캐스트에서 이 문제에 대해 이야기해야 합니다.</span> <span class="tsentence" data-sentence="46">그래, 너무 흥분했어</span> <span class="tsentence" data-sentence="47">어떤 직업은 단순히 전문적인 기술과 일반주의자에게 더 많이 주어집니다, 그렇죠?</span> <span class="tsentence" data-sentence="48">어떤 직업은 특정 기술을 중심으로 더 구체적입니다.</span> <span class="tsentence" data-sentence="49">우리는 오늘 이 문제에 대해 이야기 할 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="188.960" data-end="193.400" id="sentence-50">Aubrey, why do we need to know this for success at work?</span> <span class="sentence" data-start="193.400" data-end="200.280" id="sentence-51">How you describe your skills in an interview or on LinkedIn can really change how people see you.</span> <span class="sentence" data-start="200.280" data-end="208.060" id="sentence-52">If you are a jack of all trades, if you have a lot of different skills that could fit in many different fields, you need to be able to express that.</span> <span class="sentence" data-start="208.060" data-end="209.060" id="sentence-53">For sure.</span> <span class="sentence" data-start="209.060" data-end="210.060" id="sentence-54">For sure.</span> <span class="sentence" data-start="210.060" data-end="211.060" id="sentence-55">You need to know yourself.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="50">오브리, 직장에서의 성공이 필요한 이유는 무엇일까요?</span> <span class="tsentence" data-sentence="51">인터뷰나 링크드인에서 자신의 능력을 설명하는 방식은 사람들이 당신을 보는 방식을 정말로 바꿀 수 있습니다.</span> <span class="tsentence" data-sentence="52">만약 여러분이 모든 직업을 잘 아는 사람이라면, 여러 분야에서 어울릴 수 있는 다양한 기술을 가지고 있다면, 여러분은 그것을 표현할 수 있어야 합니다.</span> <span class="tsentence" data-sentence="53">확실해</span> <span class="tsentence" data-sentence="54">확실해</span> <span class="tsentence" data-sentence="55">자기 자신을 알아야 합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="211.060" data-end="217.700" id="sentence-56">You could have all these skills, but if you can&#x27;t articulate who you are and what you could do for an employer, you won&#x27;t get the job, guaranteed, right?</span> <span class="sentence" data-start="217.700" data-end="218.700" id="sentence-57">So that is huge.</span> <span class="sentence" data-start="218.700" data-end="223.540" id="sentence-58">And startups, small teams, love people who can do many different things, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="56">여러분은 이런 모든 기술을 가지고 있을 수 있습니다. 하지만 여러분이 누구인지, 그리고 고용주에게 무엇을 할 수 있는지 말해주지 못한다면, 여러분은 그 직장을 받을 수 없습니다.</span> <span class="tsentence" data-sentence="57">그건 엄청나게 크죠.</span> <span class="tsentence" data-sentence="58">스타트업, 소규모 팀들은 다양한 일을 할 수 있는 사람들을 좋아합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="223.540" data-end="230.980" id="sentence-59">Often big companies are hiring specialists, but these generous people who are good at figuring out a lot of different things are really helpful for smaller companies.</span> <span class="sentence" data-start="231.220" data-end="232.220" id="sentence-60">Yeah.</span> <span class="sentence" data-start="232.220" data-end="237.140" id="sentence-61">So in today&#x27;s episode, guys, we&#x27;re going to figure out when is the phrase jack of all trades praise?</span> <span class="sentence" data-start="237.140" data-end="240.100" id="sentence-62">When is it criticism, right?</span> <span class="sentence" data-start="240.100" data-end="244.340" id="sentence-63">And then what are some other positive ways we can describe a broad skill set?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="59">종종 대기업들은 전문가를 고용합니다. 하지만 이런 관대한 사람들이 다양한 일을 잘 알아내는 것은 작은 기업들에게 정말 도움이 됩니다.</span> <span class="tsentence" data-sentence="60">- 그래요</span> <span class="tsentence" data-sentence="61">그래서 오늘의 에피소드에서, 여러분, 우리는 &quot;모든 무역의 잭&quot;라는 문구가 언제 칭찬되는지 알아낼 것입니다.</span> <span class="tsentence" data-sentence="62">언제 비판이 되죠?</span> <span class="tsentence" data-sentence="63">그리고 다른 긍정적인 방법으로는 어떤 기술을 설명할 수 있을까요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="244.340" data-end="249.060" id="sentence-64">And I&#x27;m also curious about what this means for like, what is going to be valuable at work in the future?</span> <span class="sentence" data-start="249.060" data-end="253.460" id="sentence-65">In the age of AI, is a specialist more valuable or a generalist, Aubrey?</span> <span class="sentence" data-start="253.460" data-end="254.460" id="sentence-66">What do you think?</span> <span class="sentence" data-start="254.460" data-end="257.380" id="sentence-67">Yeah, that&#x27;s really interesting to think about.</span> <span class="sentence" data-start="257.380" data-end="261.790" id="sentence-68">I think more and more the more I think generalist, right?</span> <span class="sentence" data-start="261.790" data-end="266.990" id="sentence-69">I think of myself, it&#x27;s a small company here, and I have been able to wear many hats.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="64">그리고 저는 또한 이것이 미래에 직업에 어떤 가치가 있을 것인지에 대해 궁금합니다.</span> <span class="tsentence" data-sentence="65">인공지능 시대에는 전문가가 더 가치있는가 아니면 일반주의자나?</span> <span class="tsentence" data-sentence="66">어떻게 생각하시나요?</span> <span class="tsentence" data-sentence="67">그래요, 정말 흥미로운 생각이죠.</span> <span class="tsentence" data-sentence="68">저는 점점 더 일반주의자라고 생각합니다, 그렇죠?</span> <span class="tsentence" data-sentence="69">저는 제 자신에 대해 생각합니다. 이곳은 작은 회사이고, 저는 많은 모자를 착용할 수 있었습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="266.990" data-end="269.070" id="sentence-70">We&#x27;re going to talk about that phrase today.</span> <span class="sentence" data-start="269.070" data-end="271.750" id="sentence-71">You know, it&#x27;s rare that we&#x27;re just doing the same thing over and over, right?</span> <span class="sentence" data-start="271.750" data-end="273.270" id="sentence-72">We&#x27;re trying to get creative.</span> <span class="sentence" data-start="273.270" data-end="274.270" id="sentence-73">We are.</span> <span class="sentence" data-start="274.270" data-end="279.150" id="sentence-74">And so you end up, if you are a jack of all trades, you&#x27;re often more valuable for your company.</span> <span class="sentence" data-start="279.150" data-end="280.150" id="sentence-75">Doing different things.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="70">오늘 우리는 그 문장에 대해 이야기 할 것입니다.</span> <span class="tsentence" data-sentence="71">우리가 반복해서 같은 일을 하는 것은 드물죠.</span> <span class="tsentence" data-sentence="72">우리는 창의력을 발휘하려고 노력합니다.</span> <span class="tsentence" data-sentence="73">그래요</span> <span class="tsentence" data-sentence="74">그리고 결국, 당신이 모든 무역의 자크라면, 당신은 종종 당신의 회사에 더 가치가 있습니다.</span> <span class="tsentence" data-sentence="75">다른 일을 하는 것.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="280.150" data-end="282.110" id="sentence-76">You can do everything, right?</span> <span class="sentence" data-start="282.110" data-end="283.110" id="sentence-77">For sure.</span> <span class="sentence" data-start="283.110" data-end="285.510" id="sentence-78">Guys, hit the follow button right here in Business English.</span> <span class="sentence" data-start="285.710" data-end="287.750" id="sentence-79">Aubrey, how often do we publish on this show?</span> <span class="sentence" data-start="287.750" data-end="290.350" id="sentence-80">We have three new episodes every week.</span> <span class="sentence" data-start="290.350" data-end="291.710" id="sentence-81">You don&#x27;t want to miss any of them.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="76">뭐든지 할 수 있어?</span> <span class="tsentence" data-sentence="77">확실해</span> <span class="tsentence" data-sentence="78">여기 Business English에서 Follow 버튼을 누르세요.</span> <span class="tsentence" data-sentence="79">오브리, 이 쇼에 얼마나 자주 출연하는가?</span> <span class="tsentence" data-sentence="80">매주 3개의 새로운 에피소드가 있습니다.</span> <span class="tsentence" data-sentence="81">그 중 하나를 놓치고 싶지 않아.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="291.710" data-end="297.070" id="sentence-82">So wherever you find your podcasts, open that search bar, search Business English by Allers English.</span> <span class="sentence" data-start="297.070" data-end="299.070" id="sentence-83">You&#x27;re going to see the bright yellow square.</span> <span class="sentence" data-start="299.070" data-end="300.950" id="sentence-84">They can&#x27;t miss it and hit follow.</span> <span class="sentence" data-start="300.950" data-end="301.950" id="sentence-85">All right.</span> <span class="sentence" data-start="301.950" data-end="302.950" id="sentence-86">Good stuff.</span> <span class="sentence" data-start="302.950" data-end="303.950" id="sentence-87">Great.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="82">팟캐스트를 찾을 때마다 검색 바를 열고 Business English by Allers English을 검색하세요.</span> <span class="tsentence" data-sentence="83">밝은 노란색 광장을 보게 될 것입니다.</span> <span class="tsentence" data-sentence="84">그들은 놓치지 않을 수 없습니다. 그리고 다음을 누르십시오.</span> <span class="tsentence" data-sentence="85">- 알았어</span> <span class="tsentence" data-sentence="86">좋은 물건이야</span> <span class="tsentence" data-sentence="87">멋지네요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="303.950" data-end="304.950" id="sentence-88">So let&#x27;s get into it, Aubrey.</span> <span class="sentence" data-start="304.950" data-end="306.790" id="sentence-89">Let&#x27;s break down this phrase, jack of all trades.</span> <span class="sentence" data-start="306.790" data-end="311.350" id="sentence-90">Yeah, this means someone who can do many different jobs pretty well, right?</span> <span class="sentence" data-start="311.350" data-end="314.550" id="sentence-91">For example, our office manager is a real jack of all trades.</span> <span class="sentence" data-start="314.550" data-end="316.310" id="sentence-92">IT, events, payroll.</span> <span class="sentence" data-start="316.310" data-end="318.270" id="sentence-93">You&#x27;re saying they&#x27;re good at a lot of different things.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="88">그럼 시작해보죠, 오브리</span> <span class="tsentence" data-sentence="89">이 문장을 정리해 봅시다.</span> <span class="tsentence" data-sentence="90">네, 이것은 다양한 직업을 잘 할 수 있는 사람이라는 뜻이죠?</span> <span class="tsentence" data-sentence="91">예를 들어, 우리 사무실 관리자는 모든 직업의 진짜 잭입니다.</span> <span class="tsentence" data-sentence="92">IT, 이벤트, 급여.</span> <span class="tsentence" data-sentence="93">당신은 그들이 다양한 일에 능숙하다고 말하고 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="318.270" data-end="319.270" id="sentence-94">Yeah.</span> <span class="sentence" data-start="319.270" data-end="320.470" id="sentence-95">I think you&#x27;re right what you said.</span> <span class="sentence" data-start="320.470" data-end="324.510" id="sentence-96">Larger corporations tend to have more specialists in roles.</span> <span class="sentence" data-start="324.510" data-end="329.070" id="sentence-97">And then a smaller company like ours, people tend to be able to do everything, a little bit of everything.</span> <span class="sentence" data-start="329.070" data-end="332.910" id="sentence-98">You could say I was a jack of all trades at my first startup, for example.</span> <span class="sentence" data-start="332.910" data-end="333.910" id="sentence-99">Yeah.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="94">- 그래요</span> <span class="tsentence" data-sentence="95">네 말이 맞다고 생각해요.</span> <span class="tsentence" data-sentence="96">더 큰 기업들은 역할에 더 많은 전문가를 가지고 있습니다.</span> <span class="tsentence" data-sentence="97">그리고 우리의 회사와 같은 작은 회사에서는 사람들은 거의 모든 것을 할 수 있습니다.</span> <span class="tsentence" data-sentence="98">예를 들어, 제가 처음 창업했을 때 저는 모든 트레이드의 자크였다고 말할 수 있습니다.</span> <span class="tsentence" data-sentence="99">- 그래요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="333.910" data-end="338.350" id="sentence-100">Instead of finding a specialist hiring someone else, you&#x27;re going to figure it out, right?</span> <span class="sentence" data-start="338.350" data-end="339.350" id="sentence-101">You have to.</span> <span class="sentence" data-start="339.350" data-end="341.790" id="sentence-102">What about for you at your other job at the nonprofit?</span> <span class="sentence" data-start="341.790" data-end="345.790" id="sentence-103">Were you more of a jack of all trades or were you more of a specialist, Aubrey?</span> <span class="sentence" data-start="345.790" data-end="346.790" id="sentence-104">Yeah.</span> <span class="sentence" data-start="346.790" data-end="347.790" id="sentence-105">I was a specialist there, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="100">다른 사람을 고용하는 전문가를 찾는 대신, 당신은 그것을 알아낼거야, 그렇지?</span> <span class="tsentence" data-sentence="101">어쩔 수 없지</span> <span class="tsentence" data-sentence="102">이 비영리 단체에서 다른 일을 하는 게 어때요?</span> <span class="tsentence" data-sentence="103">당신은 모든 직업의 장인이었나요 아니면 전문가가었나요?</span> <span class="tsentence" data-sentence="104">- 그래요</span> <span class="tsentence" data-sentence="105">저는 그곳에서 전문가가였죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="347.790" data-end="349.750" id="sentence-106">I was operations manager.</span> <span class="sentence" data-start="349.750" data-end="356.370" id="sentence-107">So I was really handling other, you know, I did do a lot of different things as far as organizing events and organizing schedules.</span> <span class="sentence" data-start="356.370" data-end="360.810" id="sentence-108">But you know, when I was a jack of all trades was when I worked for the University of Arizona.</span> <span class="sentence" data-start="360.810" data-end="363.610" id="sentence-109">I worked for Eller MBA as a program manager.</span> <span class="sentence" data-start="363.610" data-end="365.310" id="sentence-110">And so I was catering manager.</span> <span class="sentence" data-start="365.310" data-end="367.750" id="sentence-111">I was like planning the program launch.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="106">저는 운영 관리자였습니다.</span> <span class="tsentence" data-sentence="107">그래서 저는 실제로 다른 일을 처리하고 있었습니다. 행사를 조직하는 것과 일정을 구성하는 것에 대해 여러 가지 일을 했습니다.</span> <span class="tsentence" data-sentence="108">하지만 아시다시피, 저는 애리조나대학교에서 일하면서 모든 직업에 뛰어들었습니다.</span> <span class="tsentence" data-sentence="109">저는 Eller MBA에서 프로그램 매니저로 일했습니다.</span> <span class="tsentence" data-sentence="110">그래서 저는 캐서링 매니저였습니다.</span> <span class="tsentence" data-sentence="111">저는 프로그램 발사를 계획하고 있었습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="367.750" data-end="371.310" id="sentence-112">So I was like ordering, finding all of the branded.</span> <span class="sentence" data-start="371.310" data-end="376.070" id="sentence-113">We did like rolling backpacks and you know, we&#x27;re like, so that was a random thing.</span> <span class="sentence" data-start="376.070" data-end="377.070" id="sentence-114">So the swag.</span> <span class="sentence" data-start="377.070" data-end="378.070" id="sentence-115">You mean like swag?</span> <span class="sentence" data-start="378.070" data-end="379.070" id="sentence-116">Yes.</span> <span class="sentence" data-start="379.070" data-end="382.750" id="sentence-117">Like all of that branded swag for anyone who started the MBA program.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="112">그래서 저는 주문하고, 모든 브랜드를 찾았습니다.</span> <span class="tsentence" data-sentence="113">우리는 롤링 랩백을 좋아했고, 그건 우연한 일이었습니다.</span> <span class="tsentence" data-sentence="114">그래서 스와그.</span> <span class="tsentence" data-sentence="115">스와그 같은 거요?</span> <span class="tsentence" data-sentence="116">- 그래요</span> <span class="tsentence" data-sentence="117">MBA 프로그램을 시작한 사람이라면 누구나 할 수 있는 상표 상품과 같은 것.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="382.750" data-end="387.230" id="sentence-118">So yeah, I had I had to wear many hats with that job.</span> <span class="sentence" data-start="387.230" data-end="388.230" id="sentence-119">Oh, interesting.</span> <span class="sentence" data-start="388.230" data-end="389.230" id="sentence-120">Okay.</span> <span class="sentence" data-start="389.230" data-end="390.230" id="sentence-121">So good to know.</span> <span class="sentence" data-start="390.230" data-end="391.230" id="sentence-122">So different.</span> <span class="sentence" data-start="391.230" data-end="393.830" id="sentence-123">I feel like probably working in a university environment, that makes sense.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="118">그래서 그래, 그 일을 위해 많은 모자를 착용해야 했습니다.</span> <span class="tsentence" data-sentence="119">흥미롭네요</span> <span class="tsentence" data-sentence="120">- 알았어</span> <span class="tsentence" data-sentence="121">잘 알고 있어</span> <span class="tsentence" data-sentence="122">너무 달라요</span> <span class="tsentence" data-sentence="123">저는 아마도 대학 환경에서 일하는 것 같은 느낌이 들어요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="393.830" data-end="395.910" id="sentence-124">It&#x27;s probably similar to a startup, right?</span> <span class="sentence" data-start="395.910" data-end="400.510" id="sentence-125">Where just people need to be able to throw things at you and you need to be able to do it.</span> <span class="sentence" data-start="400.510" data-end="401.510" id="sentence-126">Yeah.</span> <span class="sentence" data-start="401.510" data-end="404.950" id="sentence-127">There are a lot of jobs like that where if you&#x27;re managing the whole program, there&#x27;s a lot you&#x27;re responsible for.</span> <span class="sentence" data-start="404.950" data-end="408.150" id="sentence-128">You can&#x27;t find somebody else for each individual responsibility.</span> <span class="sentence" data-start="408.150" data-end="409.150" id="sentence-129">It&#x27;s all you.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="124">아마 스타트업과 비슷하겠죠?</span> <span class="tsentence" data-sentence="125">사람들이 당신에게 물건을 던질 수 있어야 하고, 당신은 그것을 할 수 있어야 합니다.</span> <span class="tsentence" data-sentence="126">- 그래요</span> <span class="tsentence" data-sentence="127">그런 직업들이 많이 있는데, 만약 당신이 프로그램을 관리한다면, 당신은 많은 일에 책임이 있습니다.</span> <span class="tsentence" data-sentence="128">각 개인 책임에 대해 다른 사람을 찾을 수 없습니다.</span> <span class="tsentence" data-sentence="129">다 당신 때문이야</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="409.150" data-end="410.150" id="sentence-130">Yeah, for sure.</span> <span class="sentence" data-start="410.150" data-end="411.750" id="sentence-131">Well, what about the term master of none?</span> <span class="sentence" data-start="411.750" data-end="413.180" id="sentence-132">Yeah.</span> <span class="sentence" data-start="413.180" data-end="414.180" id="sentence-133">So this is interesting.</span> <span class="sentence" data-start="414.180" data-end="416.680" id="sentence-134">Sometimes you will hear jack of all trades master of none.</span> <span class="sentence" data-start="416.680" data-end="424.100" id="sentence-135">And this is where it becomes a criticism because this means you&#x27;re good at many things but not really great at any of them.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="130">그래, 확실히</span> <span class="tsentence" data-sentence="131">&quot;아무도 없는 주인&quot;이라는 용어는 어떨까요?</span> <span class="tsentence" data-sentence="132">- 그래요</span> <span class="tsentence" data-sentence="133">그래서 이것은 흥미롭습니다.</span> <span class="tsentence" data-sentence="134">가끔은 &#x27;Jack of all trades master of none&#x27;라는 말을 듣게 되죠.</span> <span class="tsentence" data-sentence="135">이것이 비평이 될 때입니다. 왜냐하면 이것은 여러분이 많은 일에 능숙하지만 그 어느 것도 잘하지 않는다는 것을 의미하기 때문입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="424.100" data-end="426.660" id="sentence-136">Like this is not a kind thing to say.</span> <span class="sentence" data-start="426.660" data-end="428.860" id="sentence-137">What if we just say jack of all trades alone?</span> <span class="sentence" data-start="428.860" data-end="432.740" id="sentence-138">I mean, it&#x27;s not necessarily pointing to being a master of none.</span> <span class="sentence" data-start="432.740" data-end="434.900" id="sentence-139">It&#x27;s only if you say the whole phrase, right Aubrey?</span> <span class="sentence" data-start="434.900" data-end="435.900" id="sentence-140">Exactly.</span> <span class="sentence" data-start="435.900" data-end="436.900" id="sentence-141">That&#x27;s what&#x27;s really interesting.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="136">이렇게 말하는 건 친절하지 않은 것 같아.</span> <span class="tsentence" data-sentence="137">만약 우리가 &#x27;모든 거래의 자&#x27;라고만 한다면 어떨까요?</span> <span class="tsentence" data-sentence="138">그렇다고 해서 절대적으로 무능한 사람이 되는 것은 아닙니다.</span> <span class="tsentence" data-sentence="139">전체 문장을 말한다면야, 오브리?</span> <span class="tsentence" data-sentence="140">- 맞아요</span> <span class="tsentence" data-sentence="141">그게 정말 흥미롭죠.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="436.900" data-end="440.400" id="sentence-142">A lot of phrases we shorten in English and sort of the rest of it is assumed.</span> <span class="sentence" data-start="440.400" data-end="441.700" id="sentence-143">This is not like that.</span> <span class="sentence" data-start="441.700" data-end="444.220" id="sentence-144">If you just say jack of all trades, it&#x27;s positive.</span> <span class="sentence" data-start="444.220" data-end="445.700" id="sentence-145">It means you&#x27;re good at a lot of things.</span> <span class="sentence" data-start="445.700" data-end="450.660" id="sentence-146">And then if you tack on master of none, oh, suddenly you have entirely changed this.</span> <span class="sentence" data-start="450.660" data-end="452.660" id="sentence-147">It&#x27;s no longer a compliment.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="142">우리는 영어로 많은 문구를 단축하고 나머지 부분을 가정합니다.</span> <span class="tsentence" data-sentence="143">이건 그런게 아니야.</span> <span class="tsentence" data-sentence="144">만약 당신이 &#x27;모든 거래의 장자&#x27;라고 한다면, 그것은 긍정적입니다.</span> <span class="tsentence" data-sentence="145">많은 일에 능숙하다는 뜻이죠.</span> <span class="tsentence" data-sentence="146">그리고 만약 당신이 &quot;아무도 없는 주인&quot;에 도전한다면, 갑자기 당신은 이것을 완전히 바꾸어 놓았습니다.</span> <span class="tsentence" data-sentence="147">그건 더 이상 칭찬이 아닙니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="452.660" data-end="453.660" id="sentence-148">Exactly.</span> <span class="sentence" data-start="453.660" data-end="454.660" id="sentence-149">How about this phrase?</span> <span class="sentence" data-start="454.660" data-end="455.660" id="sentence-150">Did we do this one?</span> <span class="sentence" data-start="455.660" data-end="460.220" id="sentence-151">Jack of all trades, master of none, we need a real data expert.</span> <span class="sentence" data-start="460.220" data-end="461.220" id="sentence-152">Yeah.</span> <span class="sentence" data-start="461.220" data-end="462.220" id="sentence-153">Yeah.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="148">- 맞아요</span> <span class="tsentence" data-sentence="149">이 문장이 어때요?</span> <span class="tsentence" data-sentence="150">우리가 한 거야?</span> <span class="tsentence" data-sentence="151">모든 트레이드의 잭, 아무것도 없는 마스터, 우리는 실제 데이터 전문가가 필요합니다.</span> <span class="tsentence" data-sentence="152">- 그래요</span> <span class="tsentence" data-sentence="153">- 그래요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="462.220" data-end="463.220" id="sentence-154">So you could say this, right?</span> <span class="sentence" data-start="463.220" data-end="468.240" id="sentence-155">If you&#x27;re interviewing someone and it seems like they&#x27;re pretty good at all of these different things, but we need an expert.</span> <span class="sentence" data-start="468.240" data-end="473.080" id="sentence-156">We need a specialist and we don&#x27;t feel like this person is really good at one thing.</span> <span class="sentence" data-start="473.080" data-end="474.140" id="sentence-157">You could say this about them.</span> <span class="sentence" data-start="474.140" data-end="476.460" id="sentence-158">I would never say this to someone&#x27;s face.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="154">그래서 이렇게 말할 수 있겠죠?</span> <span class="tsentence" data-sentence="155">만약 당신이 누군가와 인터뷰를 하고 있다면, 그리고 그들이 이 모든 일에 꽤 잘하는 것처럼 보인다면, 하지만 우리는 전문가가 필요합니다.</span> <span class="tsentence" data-sentence="156">우리는 전문가가 필요하고 이 사람이 한 가지에 능숙하다고 생각하지 않습니다.</span> <span class="tsentence" data-sentence="157">이런 말을 할 수 있습니다.</span> <span class="tsentence" data-sentence="158">난 절대 누군가의 얼굴에 이렇게 말하지 않을거야.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="476.460" data-end="483.380" id="sentence-159">It&#x27;s not kind, but maybe if you&#x27;re interviewing, this might be something you would say to express this.</span> <span class="sentence" data-start="483.380" data-end="484.380" id="sentence-160">Yeah.</span> <span class="sentence" data-start="484.380" data-end="489.940" id="sentence-161">It&#x27;s just to be very clear to our listener, our student kin, we don&#x27;t always include it.</span> <span class="sentence" data-start="489.940" data-end="495.440" id="sentence-162">Like you said, Aubrey, this is different from other phrases where it&#x27;s assumed, the rest of it is assumed.</span> <span class="sentence" data-start="495.440" data-end="496.440" id="sentence-163">Exactly.</span> <span class="sentence" data-start="496.440" data-end="497.440" id="sentence-164">So now you chop it up.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="159">친절하지 않지만 면접을 받는다면 이렇게 표현할 수도 있습니다.</span> <span class="tsentence" data-sentence="160">- 그래요</span> <span class="tsentence" data-sentence="161">우리의 청취자, 학생 친척들에게 명확하게 말씀드리자면, 우리는 항상 그것을 포함하지 않습니다.</span> <span class="tsentence" data-sentence="162">당신이 말했듯이, 오브리, 이것은 다른 문장과 다르죠. 여기서 가정하고 나머지는 가정합니다.</span> <span class="tsentence" data-sentence="163">- 맞아요</span> <span class="tsentence" data-sentence="164">자 이제 잘라라</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="497.440" data-end="498.440" id="sentence-165">So interesting.</span> <span class="sentence" data-start="498.440" data-end="499.440" id="sentence-166">Yeah.</span> <span class="sentence" data-start="499.440" data-end="501.740" id="sentence-167">And I actually wouldn&#x27;t recommend this, at least not very often.</span> <span class="sentence" data-start="501.740" data-end="505.180" id="sentence-168">If you&#x27;re really close, you have a really close working relationship, maybe.</span> <span class="sentence" data-start="505.180" data-end="508.820" id="sentence-169">Maybe you could say this about somewhere you&#x27;re interviewing, but it is so negative.</span> <span class="sentence" data-start="508.820" data-end="516.780" id="sentence-170">A nicer, more respectful way to say that about this candidate might just be like, I feel like they don&#x27;t specialize in what we need, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="165">정말 흥미롭죠.</span> <span class="tsentence" data-sentence="166">- 그래요</span> <span class="tsentence" data-sentence="167">사실 저는 이것을 추천하지 않습니다. 적어도 자주 하지 않습니다.</span> <span class="tsentence" data-sentence="168">만약 당신이 정말 가까운 사람이라면, 당신은 매우 긴밀한 업무 관계를 가지고 있을지도 모릅니다.</span> <span class="tsentence" data-sentence="169">인터뷰 중 어딘가에 대해 이렇게 말할 수도 있겠지만 그건 너무 부정적입니다.</span> <span class="tsentence" data-sentence="170">더 친절하고 존경하는 방법으로는 이 후보자에 대해 이렇게 말할 수 있습니다. 그들이 우리가 필요로 하는 것에 전문적이지 않은 것처럼 느껴집니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="516.780" data-end="518.660" id="sentence-171">There are just better ways to say this.</span> <span class="sentence" data-start="518.660" data-end="529.180" id="sentence-172">I think the key here, one thing that our listeners are going to take away from today&#x27;s episode by the time we get done, is when you go into interview for a job, know what you&#x27;re interviewing for.</span> <span class="sentence" data-start="529.180" data-end="536.580" id="sentence-173">Are you interviewing with a small company where what that CEO wants to hear is, yeah, I can do really anything you throw at me?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="171">더 좋은 방법이 있습니다.</span> <span class="tsentence" data-sentence="172">여기서 중요한 것은 우리가 끝낼 때까지 청중들이 오늘의 에피소드에서 빼놓을 것입니다. 당신이 취업 인터뷰를 할 때, 당신은 무엇을 위해 인터뷰하는지 알고 있다는 것입니다.</span> <span class="tsentence" data-sentence="173">당신은 작은 회사와 인터뷰를 하고 있는데 그 CEO가 듣고 싶어하는 것은, 네, 당신이 내게 던지는 모든 것을 내가 할 수 있다는 거야?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="536.580" data-end="541.800" id="sentence-174">Or are you interviewing for a big corporation where it&#x27;s just one lane, right?</span> <span class="sentence" data-start="541.800" data-end="547.400" id="sentence-175">Know what they want to hear and then build the skills to make sure you have those skills that match the company in a way.</span> <span class="sentence" data-start="547.400" data-end="548.400" id="sentence-176">That&#x27;s such a good point.</span> <span class="sentence" data-start="548.400" data-end="557.720" id="sentence-177">If they&#x27;re looking for a sales expert and you go in sharing all of these things that you&#x27;re really good at, IT and this and this, that is likely not what they want to hear.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="174">아니면 한 라인만 있는 대기업에서 인터뷰를 하고 있지 않나요?</span> <span class="tsentence" data-sentence="175">그들이 듣고 싶어하는 것을 알고, 그런 다음 회사와 일치하는 기술을 가지고 있는지 확인하기 위해 기술을 개발하십시오.</span> <span class="tsentence" data-sentence="176">정말 좋은 말이에요.</span> <span class="tsentence" data-sentence="177">만약 그들이 영업 전문가를 찾고 있다면 여러분이 정말 잘하는 IT, 이, 이 모든 것들을 공유하고 있다면 아마 그들이 듣고 싶어하지 않을 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="557.720" data-end="558.720" id="sentence-178">That&#x27;s not what they&#x27;re looking for.</span> <span class="sentence" data-start="558.720" data-end="559.720" id="sentence-179">For sure.</span> <span class="sentence" data-start="559.720" data-end="560.720" id="sentence-180">For sure.</span> <span class="sentence" data-start="560.720" data-end="561.720" id="sentence-181">What else, Aubrey?</span> <span class="sentence" data-start="561.720" data-end="562.720" id="sentence-182">All right.</span> <span class="sentence" data-start="562.720" data-end="564.960" id="sentence-183">So the next one here is wear many hats, which is similar, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="178">그게 그들이 찾고 있는 게 아닙니다.</span> <span class="tsentence" data-sentence="179">확실해</span> <span class="tsentence" data-sentence="180">확실해</span> <span class="tsentence" data-sentence="181">또 뭐, 오브리?</span> <span class="tsentence" data-sentence="182">- 알았어</span> <span class="tsentence" data-sentence="183">다음은 많은 모자를 착용하는 것입니다. 이것은 비슷합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="564.960" data-end="568.320" id="sentence-184">It means you have several different roles or responsibilities.</span> <span class="sentence" data-start="568.320" data-end="570.360" id="sentence-185">I&#x27;ve used that a couple of times.</span> <span class="sentence" data-start="570.520" data-end="574.480" id="sentence-186">That just means you&#x27;re good at figuring out how to do a lot of different things.</span> <span class="sentence" data-start="574.480" data-end="576.760" id="sentence-187">You don&#x27;t have to find an expert for everything.</span> <span class="sentence" data-start="576.760" data-end="577.760" id="sentence-188">Exactly.</span> <span class="sentence" data-start="577.760" data-end="582.160" id="sentence-189">So in a small business like Allers English, we all have to wear many hats, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="184">그것은 여러 가지 역할이나 책임을 가지고 있다는 것을 의미합니다.</span> <span class="tsentence" data-sentence="185">몇 번이나 써봤어요</span> <span class="tsentence" data-sentence="186">그건 당신이 여러 가지 일을 할 수 있는 방법을 잘 알아내는 것을 의미합니다.</span> <span class="tsentence" data-sentence="187">모든 일에 전문가를 찾아야 할 필요는 없습니다.</span> <span class="tsentence" data-sentence="188">- 맞아요</span> <span class="tsentence" data-sentence="189">그래서 앨러스 영어 같은 작은 회사에서 우리는 모두 많은 모자를 착용해야 합니다, 그렇죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="582.160" data-end="584.560" id="sentence-190">Both you and I here at Allers English wear many hats.</span> <span class="sentence" data-start="584.560" data-end="587.760" id="sentence-191">Or I might say, I wear a lot of hats here.</span> <span class="sentence" data-start="587.760" data-end="593.560" id="sentence-192">Sales, marketing, customer support, these things that might be a separate job in a bigger company.</span> <span class="sentence" data-start="593.560" data-end="596.400" id="sentence-193">If you&#x27;re doing it all, you can say, I wear many hats here.</span> <span class="sentence" data-start="596.400" data-end="597.400" id="sentence-194">Yeah.</span> <span class="sentence" data-start="597.720" data-end="601.440" id="sentence-195">I&#x27;ve just spent the last month on LinkedIn running a hiring round.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="190">알러스 잉글랜드에서 당신과 저는 많은 모자를 착용합니다.</span> <span class="tsentence" data-sentence="191">아니면 이렇게 말할 수도 있겠죠, 저는 여기 많은 모자를 착용하고 있습니다.</span> <span class="tsentence" data-sentence="192">판매, 마케팅, 고객 지원, 이런 것들이 더 큰 회사에서 별도의 직업이 될 수도 있습니다.</span> <span class="tsentence" data-sentence="193">당신이 이 모든 것을 하고 있다면, 당신은 말할 수 있습니다, 나는 여기 많은 모자를 착용합니다.</span> <span class="tsentence" data-sentence="194">- 그래요</span> <span class="tsentence" data-sentence="195">최근 한 달 동안 링크드인에서 채용을 진행했습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="601.440" data-end="608.720" id="sentence-196">And so this would be a good phrasing, would be very positive and safe to use in interviewing on LinkedIn.</span> <span class="sentence" data-start="608.720" data-end="611.040" id="sentence-197">If you&#x27;re applying for jobs, this would be a good one.</span> <span class="sentence" data-start="611.040" data-end="612.040" id="sentence-198">Yeah.</span> <span class="sentence" data-start="612.040" data-end="615.600" id="sentence-199">It&#x27;s a great way to say that you&#x27;re able to do a lot of different things.</span> <span class="sentence" data-start="615.600" data-end="618.890" id="sentence-200">For sure.</span> <span class="sentence" data-start="618.890" data-end="621.730" id="sentence-201">Negotiation has always been intimidating for me.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="196">그래서 이것은 좋은 표현이 될 것입니다. 매우 긍정적이고 안전하게 링크드인 인터뷰에서 사용할 수 있습니다.</span> <span class="tsentence" data-sentence="197">만약 당신이 일자리를 신청한다면, 이것은 좋은 것입니다.</span> <span class="tsentence" data-sentence="198">- 그래요</span> <span class="tsentence" data-sentence="199">그것은 당신이 다양한 일을 할 수 있다고 말하는 훌륭한 방법입니다.</span> <span class="tsentence" data-sentence="200">확실해</span> <span class="tsentence" data-sentence="201">협상은 항상 저를 겁주었습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="621.730" data-end="623.290" id="sentence-202">The stakes are so high.</span> <span class="sentence" data-start="623.290" data-end="629.090" id="sentence-203">But I recently learned in my negotiation class that I could be smarter about the strategies I use.</span> <span class="sentence" data-start="629.090" data-end="633.050" id="sentence-204">The master class puts you in the room with the people who define their fields.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="202">위험은 너무 높습니다.</span> <span class="tsentence" data-sentence="203">하지만 최근 협상 수업에서 제가 사용하는 전략에 대해 더 똑똑해질 수 있다는 것을 알게 되었습니다.</span> <span class="tsentence" data-sentence="204">마스터 클래스는 자신의 분야를 정의하는 사람들과 함께 할 수 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="633.050" data-end="646.440" id="sentence-205">Dip into any of the 200 plus classes for on-demand inspiration, or go deeper with a master class certificate built with organizations who live this work, like the Moonshot Factory, Google&#x27;s Innovation Lab.</span> <span class="sentence" data-start="646.440" data-end="651.000" id="sentence-206">I joined the certificate course, Negotiation to Win Essentials for Leaders.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="205">주문형 영감을 얻기 위해 200개 이상의 수업 중 어느 하나에 뛰어들거나, 이 작업을 수행하는 조직들과 함께 만들어진 마스터 클래스 자격증을 더 깊이 살펴보세요. 예를 들어, Google의 혁신 연구소인 Moonshot Factory와 같이요.</span> <span class="tsentence" data-sentence="206">저는 자격증을 취득하는 과정에 참여했습니다. 리더의 필수 요소를 획득하기 위한 협상입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="651.000" data-end="658.460" id="sentence-207">And in module two, I learned how to use the right words to frame the negotiation as a partnership instead of a competition.</span> <span class="sentence" data-start="658.460" data-end="663.140" id="sentence-208">This one skill could have dramatic results in my future as a business owner.</span> <span class="sentence" data-start="663.140" data-end="668.300" id="sentence-209">With master class, every new membership comes with a 30-day money back guarantee.</span> <span class="sentence" data-start="668.300" data-end="671.700" id="sentence-210">Master class keeps adding new classes and certificates.</span> <span class="sentence" data-start="671.700" data-end="674.280" id="sentence-211">So there&#x27;s never been a better time to get in.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="207">그리고 두 번째 모듈에서, 저는 협상을 경쟁이 아닌 파트너십으로 구성하기 위해 올바른 단어를 사용하는 방법을 배웠습니다.</span> <span class="tsentence" data-sentence="208">이 한 가지 능력은 사업가로서의 내 미래에 극적인 결과를 가져올 수 있습니다.</span> <span class="tsentence" data-sentence="209">마스터 클래스에서는 모든 새로운 멤버가 30일간의 돈 반환 보장과 함께 제공됩니다.</span> <span class="tsentence" data-sentence="210">마스터 클래스는 계속해서 새로운 클래스와 자격증을 추가합니다.</span> <span class="tsentence" data-sentence="211">더 좋은 시간도 없었어요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="674.280" data-end="682.020" id="sentence-212">Right now, you can get 50% off any annual membership at masterclass.com slash BAEE.</span> <span class="sentence" data-start="682.020" data-end="688.060" id="sentence-213">That&#x27;s 50% off at masterclass.com slash BAEE.</span> <span class="sentence" data-start="688.060" data-end="696.900" id="sentence-214">Head to M-A-S-T-E-R-C-L-A-S-S dot com slash B-A-E-E to see the latest offer.</span> <span class="sentence" data-start="696.900" data-end="701.020" id="sentence-215">Okay, Aubrey.</span> <span class="sentence" data-start="701.020" data-end="702.020" id="sentence-216">What else?</span> <span class="sentence" data-start="702.020" data-end="703.020" id="sentence-217">All right.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="212">지금, masterclass.com slash BAEE에서 연간 가입을 50% 할인하실 수 있습니다.</span> <span class="tsentence" data-sentence="213">masterclass.com에서 50% 할인입니다.</span> <span class="tsentence" data-sentence="214">최신 제안을 보기 위해 M-A-S-T-E-R-C-L-A.S-S 닷컴 슬래시 B-A E-E로 이동하세요.</span> <span class="tsentence" data-sentence="215">오브리</span> <span class="tsentence" data-sentence="216">또 뭐야?</span> <span class="tsentence" data-sentence="217">- 알았어</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="703.020" data-end="704.020" id="sentence-218">This next one&#x27;s interesting.</span> <span class="sentence" data-start="704.020" data-end="705.700" id="sentence-219">It&#x27;s to call someone a Swiss Army knife.</span> <span class="sentence" data-start="705.700" data-end="706.700" id="sentence-220">That means a person.</span> <span class="sentence" data-start="706.700" data-end="710.580" id="sentence-221">Well, it&#x27;s really it&#x27;s a tool that is useful in lots of situations.</span> <span class="sentence" data-start="710.580" data-end="715.520" id="sentence-222">And it&#x27;s also used in business English to describe a person who is useful in lots of situations.</span> <span class="sentence" data-start="715.520" data-end="722.340" id="sentence-223">I was unfamiliar with this, so I sent a text to a bunch of people I know who in English and they said, yes, this is absolutely used.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="218">다음은 흥미롭습니다.</span> <span class="tsentence" data-sentence="219">스위스 육군 칼이라고 부르는 거야</span> <span class="tsentence" data-sentence="220">즉, 사람이라는 뜻입니다.</span> <span class="tsentence" data-sentence="221">정말 많은 상황에서 유용하게 사용할 수 있는 도구입니다.</span> <span class="tsentence" data-sentence="222">그리고 비즈니스 영어에서도 많은 상황에서 유용한 사람을 설명하는 데 사용됩니다.</span> <span class="tsentence" data-sentence="223">저는 이것을 전혀 몰랐습니다. 그래서 저는 영어로 알고 있는 사람들에게 문자 메시지를 보냈습니다. 그리고 그들은 &quot;예, 이것은 절대적으로 사용되고 있습니다&quot;.라고 말했습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="722.340" data-end="725.540" id="sentence-224">And they said it&#x27;s actually more positive than jack of all trades.</span> <span class="sentence" data-start="725.540" data-end="728.620" id="sentence-225">It means this person is like really good at a lot of different things.</span> <span class="sentence" data-start="728.620" data-end="729.620" id="sentence-226">Really useful.</span> <span class="sentence" data-start="729.620" data-end="734.900" id="sentence-227">Oh, I agree with that because a Swiss Army knife had I mean, what is a Swiss Army knife?</span> <span class="sentence" data-start="734.900" data-end="744.180" id="sentence-228">A knife that has lots of different knives and probably like scissors and a spoon has all of these different tools depending on what situation you need.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="224">그리고 그들은 실제로 모든 트레이드보다 더 긍정적인 것이라고 말했습니다.</span> <span class="tsentence" data-sentence="225">이것은 이 사람이 정말 많은 다른 것들에 능숙하다는 것을 의미합니다.</span> <span class="tsentence" data-sentence="226">정말 유용해요</span> <span class="tsentence" data-sentence="227">스위스 육군 칼이 뭐죠?</span> <span class="tsentence" data-sentence="228">다양한 칼을 가지고 있는 칼, 아마도 과 스푼 같은 칼은 어떤 상황에 맞게 다양한 도구를 가지고 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="744.180" data-end="748.620" id="sentence-229">It&#x27;s like a magic trick because when you break out a Swiss Army knife, you have all these things that come out.</span> <span class="sentence" data-start="748.620" data-end="750.220" id="sentence-230">It&#x27;s your toenail clipper.</span> <span class="sentence" data-start="750.220" data-end="754.580" id="sentence-231">It&#x27;s your your flint to start a fire is like this person can do anything.</span> <span class="sentence" data-start="754.580" data-end="757.380" id="sentence-232">Boom, there it comes out of the pocket, right?</span> <span class="sentence" data-start="757.380" data-end="758.380" id="sentence-233">So that makes sense.</span> <span class="sentence" data-start="758.380" data-end="759.380" id="sentence-234">I agree.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="229">마치 마법의 속임수처럼요. 스위스 육군 칼을 꺼내면 이런 것들이 나오죠.</span> <span class="tsentence" data-sentence="230">네 발톱 클리퍼야</span> <span class="tsentence" data-sentence="231">화염을 일으키는 것은 이 사람이 무엇이든 할 수 있는 것 같습니다.</span> <span class="tsentence" data-sentence="232">붐, 저게 내 주머니에서 나온 거야?</span> <span class="tsentence" data-sentence="233">그래서 이해가 됩니다.</span> <span class="tsentence" data-sentence="234">저도 동의합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="759.380" data-end="762.780" id="sentence-235">This is a lot more powerful and the meaning is deeper than jack of all trades.</span> <span class="sentence" data-start="762.780" data-end="768.660" id="sentence-236">Jack of all trades has kind of a bit of a clownish connotation to it, I think.</span> <span class="sentence" data-start="768.660" data-end="769.660" id="sentence-237">It doesn&#x27;t have to.</span> <span class="sentence" data-start="769.660" data-end="772.200" id="sentence-238">It depends on what else you say about your skills.</span> <span class="sentence" data-start="772.200" data-end="776.200" id="sentence-239">But I feel like compared to Swiss Army knife, it&#x27;s less serious.</span> <span class="sentence" data-start="776.200" data-end="778.440" id="sentence-240">Yeah, this is more positive, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="235">이것은 훨씬 더 강력하고 그 의미가 모든 거래보다 깊습니다.</span> <span class="tsentence" data-sentence="236">모든 무역의 잭은 좀 공신적인 의미를 가지고 있다고 생각합니다.</span> <span class="tsentence" data-sentence="237">그럴 필요는 없어요</span> <span class="tsentence" data-sentence="238">당신의 능력에 대해 다른 어떤 말을 하는지에 달려 있습니다.</span> <span class="tsentence" data-sentence="239">하지만 스위스 육군 칼과 비교하면 덜 심각하다고 생각합니다.</span> <span class="tsentence" data-sentence="240">그래, 이건 좀 더 긍정적이죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="778.440" data-end="782.000" id="sentence-241">It means they&#x27;re really good at all of these different things that they do.</span> <span class="sentence" data-start="782.000" data-end="783.000" id="sentence-242">Yeah.</span> <span class="sentence" data-start="783.000" data-end="784.000" id="sentence-243">Yeah.</span> <span class="sentence" data-start="784.000" data-end="785.000" id="sentence-244">So this is really good.</span> <span class="sentence" data-start="785.000" data-end="788.400" id="sentence-245">And then just the standard textbook terms, guys, generalist or specialist.</span> <span class="sentence" data-start="788.400" data-end="790.320" id="sentence-246">We&#x27;ve already shared these, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="241">즉, 그들이 하는 모든 일에 아주 잘한다는 뜻입니다.</span> <span class="tsentence" data-sentence="242">- 그래요</span> <span class="tsentence" data-sentence="243">- 그래요</span> <span class="tsentence" data-sentence="244">정말 좋은 일이죠.</span> <span class="tsentence" data-sentence="245">그리고 표준 교과서 용어, 일반학자나 전문인력.</span> <span class="tsentence" data-sentence="246">이미 공유했잖아요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="790.320" data-end="791.880" id="sentence-247">Exactly right.</span> <span class="sentence" data-start="791.880" data-end="799.200" id="sentence-248">Someone with broad skills across areas is that generalist and then deep expertise is when one is a specialist.</span> <span class="sentence" data-start="799.200" data-end="801.160" id="sentence-249">Yeah, we use these a lot.</span> <span class="sentence" data-start="801.160" data-end="802.160" id="sentence-250">Let&#x27;s do a role play here.</span> <span class="sentence" data-start="802.160" data-end="805.600" id="sentence-251">We are hiring managers, co-carrying candidates.</span> <span class="sentence" data-start="805.600" data-end="806.840" id="sentence-252">I&#x27;ll start us out.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="247">정확히 맞아요</span> <span class="tsentence" data-sentence="248">분야별로 폭넓은 기술을 가진 사람은 일반주의자이고 전문가가 되면 깊은 전문성이 있습니다.</span> <span class="tsentence" data-sentence="249">예, 우리는 이것을 자주 사용합니다.</span> <span class="tsentence" data-sentence="250">롤 플레이를 해봅시다.</span> <span class="tsentence" data-sentence="251">우리는 매니저를 고용하고, 후보자를 함께 모집합니다.</span> <span class="tsentence" data-sentence="252">내가 시작하겠습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="806.840" data-end="808.080" id="sentence-253">Okay.</span> <span class="sentence" data-start="808.080" data-end="811.000" id="sentence-254">So Maria or James for the operations role?</span> <span class="sentence" data-start="811.000" data-end="812.380" id="sentence-255">Maria&#x27;s resume is impressive.</span> <span class="sentence" data-start="812.380" data-end="815.320" id="sentence-256">She&#x27;s done events, finance, even some coding.</span> <span class="sentence" data-start="815.320" data-end="817.580" id="sentence-257">She&#x27;s a real jack of all trades.</span> <span class="sentence" data-start="817.580" data-end="820.100" id="sentence-258">I think at her last startup, she had to wear many hats.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="253">- 알았어</span> <span class="tsentence" data-sentence="254">그래서 마리아나 제임스 작전 역할?</span> <span class="tsentence" data-sentence="255">마리아의 Lebenslauf은 인상적입니다.</span> <span class="tsentence" data-sentence="256">그녀는 이벤트, 금융, 심지어 코딩까지 했습니다.</span> <span class="tsentence" data-sentence="257">그녀는 모든 직업의 진짜 자크입니다.</span> <span class="tsentence" data-sentence="258">제 생각엔 그녀의 마지막 창업에서 그녀는 많은 모자를 착용해야 했습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="820.100" data-end="823.580" id="sentence-259">It seems like it helped her learn a lot of different skills.</span> <span class="sentence" data-start="823.580" data-end="827.060" id="sentence-260">James is more of a specialist, super deep in logistics.</span> <span class="sentence" data-start="827.060" data-end="828.400" id="sentence-261">True.</span> <span class="sentence" data-start="828.400" data-end="830.720" id="sentence-262">But this role needs a generalist.</span> <span class="sentence" data-start="830.720" data-end="831.720" id="sentence-263">Fair point.</span> <span class="sentence" data-start="831.720" data-end="832.720" id="sentence-264">Fair point.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="259">그녀가 다양한 기술을 배울 수 있도록 도와준 것 같습니다.</span> <span class="tsentence" data-sentence="260">제임스는 좀 더 전문적인 사람이고, 물류 분야에 매우 깊이 있습니다.</span> <span class="tsentence" data-sentence="261">네, 맞아요</span> <span class="tsentence" data-sentence="262">하지만 이 역할은 일반주의자가 필요합니다.</span> <span class="tsentence" data-sentence="263">정당한 말이에요.</span> <span class="tsentence" data-sentence="264">정당한 말이에요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="832.720" data-end="834.770" id="sentence-265">We need someone who can jump in pretty much anywhere.</span> <span class="sentence" data-start="834.770" data-end="835.770" id="sentence-266">Exactly.</span> <span class="sentence" data-start="835.770" data-end="838.910" id="sentence-267">Maria could be our team&#x27;s Swiss Army knife.</span> <span class="sentence" data-start="838.910" data-end="840.840" id="sentence-268">Let&#x27;s bring her in for a second interview.</span> <span class="sentence" data-start="840.840" data-end="841.840" id="sentence-269">Nice.</span> <span class="sentence" data-start="841.840" data-end="842.840" id="sentence-270">Yes.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="265">어디든 뛰어내릴 수 있는 사람이 필요합니다.</span> <span class="tsentence" data-sentence="266">- 맞아요</span> <span class="tsentence" data-sentence="267">마리아는 우리 팀의 스위스 육군 칼이 될 수 있습니다.</span> <span class="tsentence" data-sentence="268">두 번째 인터뷰를 하러 데려오자</span> <span class="tsentence" data-sentence="269">- 예쁘네요</span> <span class="tsentence" data-sentence="270">- 그래요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="842.840" data-end="843.840" id="sentence-271">Yeah.</span> <span class="sentence" data-start="843.840" data-end="844.840" id="sentence-272">Okay.</span> <span class="sentence" data-start="844.840" data-end="850.320" id="sentence-273">So comparing the profile of what someone can do if they&#x27;re a generalist versus a specialist.</span> <span class="sentence" data-start="850.320" data-end="852.160" id="sentence-274">So here we had Maria and James.</span> <span class="sentence" data-start="852.160" data-end="857.400" id="sentence-275">So I said Maria is a real jack of all trades, meaning she&#x27;s good at many different kinds of jobs.</span> <span class="sentence" data-start="857.400" data-end="860.560" id="sentence-276">She could handle anything that we threw at her hypothetically, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="271">- 그래요</span> <span class="tsentence" data-sentence="272">- 알았어</span> <span class="tsentence" data-sentence="273">그래서 일반학자나 전문가가 할 수 있는 일의 프로필을 비교합니다.</span> <span class="tsentence" data-sentence="274">그래서 여기 마리아와 제임스 있습니다.</span> <span class="tsentence" data-sentence="275">그래서 제가 말했어요. 마리아는 모든 직업을 잘 다룰 수 있다는 뜻이죠.</span> <span class="tsentence" data-sentence="276">우리가 가설적으로 던진 모든 걸 처리할 수 있어?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="860.560" data-end="861.560" id="sentence-277">Exactly.</span> <span class="sentence" data-start="861.560" data-end="868.820" id="sentence-278">And I&#x27;m sort of sharing what we&#x27;ve found out through the interviews or maybe from her resume that she&#x27;s had to wear many hats at her last startup.</span> <span class="sentence" data-start="868.820" data-end="872.820" id="sentence-279">So we&#x27;re recognizing like this helped her learn all of these different schools.</span> <span class="sentence" data-start="872.820" data-end="876.340" id="sentence-280">So that wearing many hats means that she had several different roles.</span> <span class="sentence" data-start="876.340" data-end="877.340" id="sentence-281">Yeah.</span> <span class="sentence" data-start="877.340" data-end="879.100" id="sentence-282">Then we came back to what is the role, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="277">- 맞아요</span> <span class="tsentence" data-sentence="278">그리고 저는 인터뷰에서 알게 된 것을 공유하고 있습니다. 또는 그녀의 생리서에서요. 그녀는 마지막 스타트업에서 많은 모자를 착용해야 했습니다.</span> <span class="tsentence" data-sentence="279">그래서 우리는 이것이 그녀가 다양한 학교를 배울 수 있도록 도와준다는 것을 인식하고 있습니다.</span> <span class="tsentence" data-sentence="280">그래서 많은 모자를 착용하는 것은 그녀가 여러 가지 역할을 했다는 것을 의미합니다.</span> <span class="tsentence" data-sentence="281">- 그래요</span> <span class="tsentence" data-sentence="282">그 다음에는 역할이 무엇인지에 대해 다시 말씀드리겠습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="879.100" data-end="884.380" id="sentence-283">It&#x27;s always really good to go back to the job description that you&#x27;ve written and so what exactly are we looking for?</span> <span class="sentence" data-start="884.380" data-end="890.340" id="sentence-284">Because it&#x27;s easy to get kind of like starry objects or shiny object syndrome, like, oh, this person applied.</span> <span class="sentence" data-start="890.340" data-end="891.340" id="sentence-285">They&#x27;re so amazing.</span> <span class="sentence" data-start="891.340" data-end="893.300" id="sentence-286">They can do this amazing thing.</span> <span class="sentence" data-start="893.300" data-end="895.300" id="sentence-287">But is that really what you&#x27;re hiring for?</span> <span class="sentence" data-start="895.300" data-end="896.300" id="sentence-288">Right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="283">당신이 작성한 직업 설명으로 돌아가서 항상 좋은 일이죠. 그래서 우리가 정확히 무엇을 찾고 있을까요?</span> <span class="tsentence" data-sentence="284">왜냐하면 별이 있는 물체나 빛나는 물체 증후군 같은 걸 쉽게 얻을 수 있기 때문입니다. 이런 사람이 적용했습니다.</span> <span class="tsentence" data-sentence="285">정말 멋져요</span> <span class="tsentence" data-sentence="286">그들은 놀라운 일을 할 수 있습니다.</span> <span class="tsentence" data-sentence="287">하지만 그게 정말 당신이 고용하는 이유인가요?</span> <span class="tsentence" data-sentence="288">맞아요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="896.300" data-end="897.300" id="sentence-289">Exactly.</span> <span class="sentence" data-start="897.300" data-end="899.780" id="sentence-290">This role needs a generalist, right?</span> <span class="sentence" data-start="899.780" data-end="901.180" id="sentence-291">We&#x27;re looking for broad skills.</span> <span class="sentence" data-start="901.180" data-end="903.300" id="sentence-292">We need someone who can do lots of different things.</span> <span class="sentence" data-start="903.300" data-end="905.540" id="sentence-293">So we, you know, James isn&#x27;t going to work out.</span> <span class="sentence" data-start="905.540" data-end="907.380" id="sentence-294">He&#x27;s super deep in logistics.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="289">- 맞아요</span> <span class="tsentence" data-sentence="290">이 역할에는 일반가 필요해요?</span> <span class="tsentence" data-sentence="291">우리는 폭넓은 기술을 찾고 있습니다.</span> <span class="tsentence" data-sentence="292">다양한 일을 할 수 있는 사람이 필요합니다.</span> <span class="tsentence" data-sentence="293">그래서 우린 제임스한테는 잘 안 돼</span> <span class="tsentence" data-sentence="294">그는 물류에 매우 깊이 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="907.380" data-end="908.380" id="sentence-295">He&#x27;s a specialist.</span> <span class="sentence" data-start="908.380" data-end="909.380" id="sentence-296">Yeah.</span> <span class="sentence" data-start="909.380" data-end="912.540" id="sentence-297">Maybe not as good in another area, right?</span> <span class="sentence" data-start="912.540" data-end="915.340" id="sentence-298">And then we said Maria could be our team&#x27;s Swiss army knife.</span> <span class="sentence" data-start="915.340" data-end="916.340" id="sentence-299">Yeah.</span> <span class="sentence" data-start="916.340" data-end="917.620" id="sentence-300">This is super positive.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="295">그는 전문가입니다.</span> <span class="tsentence" data-sentence="296">- 그래요</span> <span class="tsentence" data-sentence="297">다른 지역에서는 그렇게 좋지 않을지도 몰라요?</span> <span class="tsentence" data-sentence="298">그리고 우리는 마리아가 우리 팀의 스위스 군 칼이 될 수 있다고 말했습니다.</span> <span class="tsentence" data-sentence="299">- 그래요</span> <span class="tsentence" data-sentence="300">이것은 매우 긍정적입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="917.620" data-end="923.580" id="sentence-301">This is definitely a compliment to say they would be experts in lots of different things that we need.</span> <span class="sentence" data-start="923.580" data-end="928.760" id="sentence-302">Or just able to make it work, make it happen, do the thing, get it done with a certain level of competence.</span> <span class="sentence" data-start="928.760" data-end="929.760" id="sentence-303">Right?</span> <span class="sentence" data-start="929.760" data-end="930.760" id="sentence-304">Yeah.</span> <span class="sentence" data-start="930.760" data-end="931.760" id="sentence-305">One note about Swiss army knife.</span> <span class="sentence" data-start="931.760" data-end="935.560" id="sentence-306">I think this is one of those phrases that&#x27;s so complimentary that you probably wouldn&#x27;t say it about yourself.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="301">이것은 확실히 우리가 필요로 하는 다양한 분야에서 전문가들이 될 것이라고 말하는 칭찬입니다.</span> <span class="tsentence" data-sentence="302">또는 단순히 그것을 작동시키거나, 실현시킬 수 있고, 그 일을 할 수 있습니다. 특정 수준의 역량으로 그것을 수행합니다.</span> <span class="tsentence" data-sentence="303">맞아요?</span> <span class="tsentence" data-sentence="304">- 그래요</span> <span class="tsentence" data-sentence="305">스위스 육군 칼에 관한 한 글</span> <span class="tsentence" data-sentence="306">저는 이 문장 중 하나가 너무 칭찬스럽다고 생각합니다. 아마도 자기 자신에 대해 말하지 않을 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="935.560" data-end="938.360" id="sentence-307">You wouldn&#x27;t be like, I&#x27;m a real Swiss army knife.</span> <span class="sentence" data-start="938.360" data-end="939.560" id="sentence-308">It&#x27;s bragging, right?</span> <span class="sentence" data-start="939.560" data-end="940.560" id="sentence-309">Because it&#x27;s so positive.</span> <span class="sentence" data-start="940.560" data-end="941.560" id="sentence-310">Definitely.</span> <span class="sentence" data-start="941.560" data-end="942.560" id="sentence-311">You could say it about someone else.</span> <span class="sentence" data-start="942.560" data-end="943.560" id="sentence-312">Absolutely.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="307">넌 내가 진짜 스위스 군 칼이라고 생각하지 않을 거야</span> <span class="tsentence" data-sentence="308">자부심이 아니죠?</span> <span class="tsentence" data-sentence="309">너무 긍정적이기 때문입니다.</span> <span class="tsentence" data-sentence="310">확실히.</span> <span class="tsentence" data-sentence="311">다른 사람에 대해 말할 수도 있습니다.</span> <span class="tsentence" data-sentence="312">- 아녜요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="943.560" data-end="944.680" id="sentence-313">I wouldn&#x27;t say it about yourself.</span> <span class="sentence" data-start="944.680" data-end="945.680" id="sentence-314">That&#x27;s a really good point, Aubrey.</span> <span class="sentence" data-start="945.680" data-end="946.680" id="sentence-315">It&#x27;s not in the U.S.</span> <span class="sentence" data-start="946.680" data-end="947.680" id="sentence-316">No, not in the U.S.</span> <span class="sentence" data-start="947.680" data-end="948.760" id="sentence-317">Maybe in another culture.</span> <span class="sentence" data-start="948.760" data-end="949.953" id="sentence-318">But I feel like the U.S.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="313">너한테는 말하지 않을 거야</span> <span class="tsentence" data-sentence="314">정말 좋은 말이오, 오브리</span> <span class="tsentence" data-sentence="315">미국에서는 아닙니다.</span> <span class="tsentence" data-sentence="316">아니, 미국에서는 아닙니다.</span> <span class="tsentence" data-sentence="317">어쩌면 다른 문화에서요.</span> <span class="tsentence" data-sentence="318">하지만 저는 미국처럼 느껴집니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="949.953" data-end="954.080" id="sentence-319">is one of the more self-promotion heavy cultures compared to our listeners culture.</span> <span class="sentence" data-start="954.080" data-end="958.040" id="sentence-320">So if you can&#x27;t say it in the U.S., probably don&#x27;t say it anywhere.</span> <span class="sentence" data-start="958.040" data-end="959.040" id="sentence-321">Exactly.</span> <span class="sentence" data-start="959.040" data-end="961.920" id="sentence-322">All right, Aubrey, where should we leave our listeners today?</span> <span class="sentence" data-start="961.920" data-end="964.160" id="sentence-323">Yeah, this is so important.</span> <span class="sentence" data-start="964.160" data-end="970.040" id="sentence-324">All of these phrases, you do want to be clear in an interview, in your LinkedIn profile.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="319">그것은 우리의 청취자 문화에 비해 자기 홍보가 더 무거운 문화 중 하나입니다.</span> <span class="tsentence" data-sentence="320">그래서 미국에서 말할 수 없다면 아무데도 말하지 마세요.</span> <span class="tsentence" data-sentence="321">- 맞아요</span> <span class="tsentence" data-sentence="322">오브리, 오늘 청중을 어디에 두고 가자?</span> <span class="tsentence" data-sentence="323">그래, 이건 정말 중요해요</span> <span class="tsentence" data-sentence="324">이 모든 문장들은 인터뷰에서 여러분의 링크드인 프로필에서 명확하게 표현하고 싶습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="970.040" data-end="977.680" id="sentence-325">If you have lots of different skills, if you have worn many hats and you have all these, yes, you need to know how to express that.</span> <span class="sentence" data-start="977.680" data-end="981.880" id="sentence-326">But like you were saying, Lindsay, it&#x27;s also really important to know what is this company looking for.</span> <span class="sentence" data-start="981.880" data-end="984.840" id="sentence-327">If they&#x27;re looking for a specialist, then that&#x27;s what you would want to emphasize.</span> <span class="sentence" data-start="984.840" data-end="985.840" id="sentence-328">Yeah.</span> <span class="sentence" data-start="985.840" data-end="989.400" id="sentence-329">Try to ask the questions that no other interviewer is really asking.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="325">만약 여러분이 다양한 기술을 가지고 있고, 많은 모자를 착용하고 이 모든 것을 가지고 있다면, 네, 그것을 표현하는 방법을 알아야 합니다.</span> <span class="tsentence" data-sentence="326">하지만 당신이 말했듯이 랜디즈, 이 회사가 무엇을 찾고 있는지 아는 것도 중요합니다.</span> <span class="tsentence" data-sentence="327">만약 그들이 전문가를 찾고 있다면, 당신은 그 점을 강조하고 싶습니다.</span> <span class="tsentence" data-sentence="328">- 그래요</span> <span class="tsentence" data-sentence="329">다른 면접자가 실제로 묻지 않는 질문을 해보세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="989.400" data-end="1000.040" id="sentence-330">Ask for the big picture questions, because if they give you answers, then you can kind of show them how you would fit the way other candidates might not ask those questions.</span> <span class="sentence" data-start="1000.040" data-end="1004.960" id="sentence-331">We can talk about interviewing another day, but this is kind of a Swiss Army knife episode.</span> <span class="sentence" data-start="1004.960" data-end="1006.560" id="sentence-332">Absolutely, right?</span> <span class="sentence" data-start="1006.560" data-end="1008.080" id="sentence-333">Lots of great skills here.</span> <span class="sentence" data-start="1008.080" data-end="1012.400" id="sentence-334">Lindsay, we want to make sure if you missed episode 659, scroll up, check it out.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="330">전체적인 질문들을 물어보세요. 왜냐하면 만약 그들이 답을 한다면, 다른 후보들이 그런 질문을 하지 않는 방식으로 어떻게 적응하는지 보여줄 수 있기 때문입니다.</span> <span class="tsentence" data-sentence="331">다른 날 면접을 할 수 있겠지만 이건 스위스 육군 칼 에피소드 같은데요</span> <span class="tsentence" data-sentence="332">확실히, 그렇죠?</span> <span class="tsentence" data-sentence="333">많은 훌륭한 기술들이 있습니다.</span> <span class="tsentence" data-sentence="334">랜디즈, 659번 에피소드를 놓쳤는지 확인하고 싶군요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1012.400" data-end="1016.020" id="sentence-335">It was grapple with this business English vocabulary.</span> <span class="sentence" data-start="1016.020" data-end="1020.620" id="sentence-336">We answered a really great question about that verb grapple and grapple with.</span> <span class="sentence" data-start="1020.620" data-end="1021.620" id="sentence-337">Check it out.</span> <span class="sentence" data-start="1021.620" data-end="1022.620" id="sentence-338">Yeah, really good stuff.</span> <span class="sentence" data-start="1022.620" data-end="1023.740" id="sentence-339">Aubree, see you next time.</span> <span class="sentence" data-start="1023.740" data-end="1025.320" id="sentence-340">You have a good rest of your day.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="335">이 비즈니스 영어 어휘에 어려움을 겪었습니다.</span> <span class="tsentence" data-sentence="336">우리는 그 낱말에 대해 정말 훌륭한 질문에 대답했습니다.</span> <span class="tsentence" data-sentence="337">이봐요</span> <span class="tsentence" data-sentence="338">그래, 정말 좋은 물건이야</span> <span class="tsentence" data-sentence="339">오브리, 다음번에 보자.</span> <span class="tsentence" data-sentence="340">좋은 하루를 보내세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1025.320" data-end="1026.320" id="sentence-341">All right.</span> <span class="sentence" data-start="1026.320" data-end="1027.320" id="sentence-342">You too.</span> <span class="sentence" data-start="1027.320" data-end="1032.560" id="sentence-343">Awesome.</span> <span class="sentence" data-start="1032.560" data-end="1033.560" id="sentence-344">See you next time.</span> <span class="sentence" data-start="1033.560" data-end="1034.560" id="sentence-345">All right.</span> <span class="sentence" data-start="1034.560" data-end="1035.560" id="sentence-346">Bye.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="341">- 알았어</span> <span class="tsentence" data-sentence="342">너도 그랬어</span> <span class="tsentence" data-sentence="343">정말 멋지네요</span> <span class="tsentence" data-sentence="344">다음번에 보자</span> <span class="tsentence" data-sentence="345">- 알았어</span> <span class="tsentence" data-sentence="346">안녕하세요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1035.560" data-end="1036.560" id="sentence-347">Bye.</span> <span class="sentence" data-start="1036.560" data-end="1039.640" id="sentence-348">Thank you for listening to Business English, a podcast just for you, the high achieving global professional.</span> <span class="sentence" data-start="1039.640" data-end="1041.760" id="sentence-349">Want more from All Ears English?</span> <span class="sentence" data-start="1041.760" data-end="1047.360" id="sentence-350">Don&#x27;t miss our biggest and best podcast with eight million monthly downloads.</span> <span class="sentence" data-start="1047.360" data-end="1057.200" id="sentence-351">Just search for the All Ears English podcast and hit follow to get four new episodes per week on fluency, American culture, grammar, and so much more.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="347">안녕하세요</span> <span class="tsentence" data-sentence="348">비즈니스 영어를 들어주셔서 감사합니다. 이 포드캐스트는 여러분, 높은 성과를 거둔 글로벌 전문가들을 위한 것입니다.</span> <span class="tsentence" data-sentence="349">&#x27;올 오어스 영어&#x27;에서 더 많은 것을 원하십니까?</span> <span class="tsentence" data-sentence="350">월 8백만 다운로드를 가진 가장 크고 최고의 팟캐스트를 놓치지 마세요.</span> <span class="tsentence" data-sentence="351">All Ears 영어 팟캐스트를 검색하고 다음을 클릭하면 유창성, 미국 문화, 문법 등에 대한 일주일에 4개의 새로운 에피소드를 얻을 수 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1057.200" data-end="1059.800" id="sentence-352">Or tap the link in the show notes.</span> <span class="sentence" data-start="1059.800" data-end="1066.080" id="sentence-353">Remember, we believe in connection, not perfection when it comes to learning English.</span> <span class="sentence" data-start="1066.080" data-end="1069.000" id="sentence-354">Follow the All Ears English podcast now.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="352">아니면 쇼 메모의 링크를 누르세요.</span> <span class="tsentence" data-sentence="353">기억하세요, 우리는 영어를 배우는 데 있어서 완벽성을 믿는 것이 아니라 연결성을 믿습니다.</span> <span class="tsentence" data-sentence="354">이제 모든 귀의 영어 팟캐스트를 보세요.</span></div></div>
+        </div>
+
+        <div class="footer">
+            本集英文原文出自 <a href="https://www.allearsenglish.com/fluencyscore" target="_blank" rel="noopener">allearsenglish.com</a>（2026-12-17），各语种译文由机器生成，仅供学习参考。
+        </div>
+    </div>
+
+    <div class="lang-fab" id="langFab"><div class="lang-fab-menu" id="langFabMenu"><button class="lang-fab-item active" data-lang="ko" data-flag="🇰🇷"><span class="f">🇰🇷</span><span class="n">한국어</span></button></div><button class="lang-fab-btn" id="langFabBtn" aria-label="切换语言">🇰🇷</button></div>
+
+    <script>
+        const audio = document.getElementById('audio');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const speedSelect = document.getElementById('speedSelect');
+        const progressEl = document.getElementById('progress');
+        const sentences = document.querySelectorAll('.sentence');
+
+        let currentLang = 'ko';
+        let activeSentenceIndex = -1;
+        let activeParagraph = null;  // 当前亮起的段落，只在段落切换时才滚动页面
+
+        // 格式化时间
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // 更新进度显示
+        function updateProgress() {
+            progressEl.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration || 0)}`;
+        }
+
+        // 预缓存句子时间轴
+        const sentenceTimes = Array.from(sentences, s => ({
+            start: parseFloat(s.dataset.start),
+            end: parseFloat(s.dataset.end),
+        }));
+
+        // 句间空隙超过这个秒数视为广告/无文本片段（实测一集里最长有 30 多秒）
+        const LONG_GAP = 8;
+        let gapMode = false;
+
+        // 高亮当前句子：一旦某句开始就保持高亮，直到下一句开始（不因停顿/时间空隙闪失）
+        function highlightSentence(time) {
+            let newIndex = -1;
+            for (let i = 0; i < sentenceTimes.length; i++) {
+                if (time >= sentenceTimes[i].start) {
+                    newIndex = i;
+                } else {
+                    break;
+                }
+            }
+
+            // 驻留策略只适用于短停顿；长空隙里继续亮着旧句会让读者以为进度坏了，
+            // 此时改亮「下一句所在段落」并标出提示条。必须当前句已读完（再给 1.5s
+            // 余量，句子 end 是按字数估算的）且下一句还远着，才算空隙；否则一句长句
+            // 会被当成空隙，读到哪里就提前报错。
+            const cur = newIndex >= 0 ? sentenceTimes[newIndex] : null;
+            const nxt = newIndex + 1 < sentenceTimes.length ? sentenceTimes[newIndex + 1] : null;
+            const inGap = !!(nxt && (!cur || time > cur.end + 1.5) && nxt.start - time > LONG_GAP);
+
+            // 当前句未变化且空隙状态也没变则什么都不做，保证高亮稳定不闪烁
+            if (newIndex === activeSentenceIndex && inGap === gapMode) return;
+
+            activeSentenceIndex = newIndex;
+            gapMode = inGap;
+
+            sentences.forEach((sent, index) => {
+                sent.classList.toggle('active', index === newIndex && !inGap);
+                sent.classList.toggle('played', index < newIndex || (inGap && index === newIndex));
+            });
+
+            // 译文里正在读的那句同步高亮（与英文句同一 data-sentence）
+            document.querySelectorAll('.tsentence').forEach(t => {
+                const idx = parseInt(t.dataset.sentence, 10);
+                t.classList.toggle('active', idx === newIndex && !inGap);
+                t.classList.toggle('played', idx < newIndex || (inGap && idx === newIndex));
+            });
+
+            // 当前句所在段落整体亮起来（不用 :has()，兼容旧内核）
+            document.querySelectorAll('.paragraph').forEach(p => {
+                p.classList.remove('active');
+                p.classList.remove('gap-next');
+            });
+
+            // 空隙里提前看「要继续的那一句」，正常播放时看当前句
+            const focusIndex = inGap ? newIndex + 1 : newIndex;
+            if (focusIndex !== -1 && sentences[focusIndex]) {
+                const focusSent = sentences[focusIndex];
+                const para = focusSent.closest('.paragraph');
+                if (para) {
+                    if (inGap) para.classList.add('gap-next');
+                    else para.classList.add('active');
+
+                    // 仅在段落切换时滚动，段内句子切换不动页面偏移，避免闪烁
+                    if (para !== activeParagraph) {
+                        focusSent.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        activeParagraph = para;
+                    }
+                }
+            } else {
+                activeParagraph = null;
+            }
+
+            // 翻译不再逐句切换显示，整段可见性由语言标签控制
+        }
+
+        // 播放/暂停
+        playPauseBtn.addEventListener('click', () => {
+            if (audio.paused) {
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            } else {
+                audio.pause();
+                playPauseBtn.textContent = 'Play';
+            }
+        });
+
+        // 速度控制
+        speedSelect.addEventListener('change', () => {
+            audio.playbackRate = parseFloat(speedSelect.value);
+        });
+
+        // 音频时间更新
+        audio.addEventListener('timeupdate', () => {
+            updateProgress();
+            highlightSentence(audio.currentTime);
+        });
+
+        // 音频结束：保留最后一句的高亮，不清除
+        audio.addEventListener('ended', () => {
+            playPauseBtn.textContent = 'Play';
+        });
+
+        // 点击句子跳转
+        sentences.forEach((sent, index) => {
+            sent.addEventListener('click', () => {
+                const start = parseFloat(sent.dataset.start);
+                audio.currentTime = start;
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            });
+        });
+
+        // 语言悬浮按钮：点开列出全部语种，选中后收起；按钮可拖动，fixed 不随页面滚动
+        const langFab = document.getElementById('langFab');
+        if (langFab) {
+            const fabBtn = document.getElementById('langFabBtn');
+            const fabMenu = document.getElementById('langFabMenu');
+            const fabItems = Array.from(fabMenu.querySelectorAll('.lang-fab-item'));
+            const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+            // 初始定位到右下角
+            const pad = 16;
+            langFab.style.left = (window.innerWidth - fabBtn.offsetWidth - pad) + 'px';
+            langFab.style.top = (window.innerHeight - fabBtn.offsetHeight - pad) + 'px';
+
+            const openMenu = (open) => {
+                langFab.classList.toggle('open', open);
+                if (!open) return;
+                // 按四周可用空间决定菜单朝哪边展开，避免被屏幕边缘裁掉
+                const r = langFab.getBoundingClientRect();
+                const above = r.top > 280;
+                fabMenu.style.bottom = above ? '62px' : 'auto';
+                fabMenu.style.top = above ? 'auto' : (fabBtn.offsetHeight + 10) + 'px';
+                const leftAlign = (window.innerWidth - r.right) < 170;
+                fabMenu.style.right = leftAlign ? 'auto' : '0';
+                fabMenu.style.left = leftAlign ? '0' : 'auto';
+            };
+
+            const setLang = (lang, flag) => {
+                currentLang = lang;
+                fabItems.forEach(i => i.classList.toggle('active', i.dataset.lang === lang));
+                fabBtn.textContent = flag;
+                updateLanguageVisibility();
+            };
+
+            fabItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    setLang(item.dataset.lang, item.dataset.flag);
+                    openMenu(false);
+                });
+            });
+
+            // 拖动 vs 点击：用位移阈值区分，超过 5px 视为拖动，否则当点击展开/收起
+            let drag = null;
+            fabBtn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                const r = langFab.getBoundingClientRect();
+                drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false };
+                fabBtn.setPointerCapture(e.pointerId);
+            });
+            fabBtn.addEventListener('pointermove', (e) => {
+                if (!drag) return;
+                const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+                if (!drag.moved && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) drag.moved = true;
+                if (drag.moved) {
+                    const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                    langFab.style.left = clamp(drag.left + dx, 4, window.innerWidth - w - 4) + 'px';
+                    langFab.style.top = clamp(drag.top + dy, 4, window.innerHeight - h - 4) + 'px';
+                }
+            });
+            const endDrag = (e) => {
+                if (!drag) return;
+                const moved = drag.moved;
+                drag = null;
+                try { fabBtn.releasePointerCapture(e.pointerId); } catch (err) {}
+                if (!moved) openMenu(!langFab.classList.contains('open'));
+            };
+            fabBtn.addEventListener('pointerup', endDrag);
+            fabBtn.addEventListener('pointercancel', () => { drag = null; });
+
+            // 点菜单外任意处收起
+            document.addEventListener('click', (e) => {
+                if (!langFab.contains(e.target)) openMenu(false);
+            });
+            // 视口变化时把按钮拉回可视范围，避免拖到窗口外后找不回
+            window.addEventListener('resize', () => {
+                const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                langFab.style.left = clamp(parseFloat(langFab.style.left) || 0, 4, window.innerWidth - w - 4) + 'px';
+                langFab.style.top = clamp(parseFloat(langFab.style.top) || 0, 4, window.innerHeight - h - 4) + 'px';
+            });
+        }
+
+        function updateLanguageVisibility() {
+            // 只显示当前选中语言的整段译文（段落级），英文原文始终可见
+            document.querySelectorAll('.translation').forEach(trans => {
+                const lang = trans.classList[1]; // 第二个 class 是语言码
+                trans.classList.toggle('visible', currentLang !== 'en' && lang === currentLang);
+            });
+        }
+
+        // 初始化
+        updateLanguageVisibility();
+        audio.addEventListener('loadedmetadata', updateProgress);
+    </script>
+    <style id="audio-multi-source-style">
+    .audio-status {
+        display: none;
+        margin-top: 8px;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #8a8f99;
+        word-break: break-all;
+    }
+
+    .audio-status.show {
+        display: block;
+    }
+
+    .audio-status.error {
+        color: #c0392b;
+    }
+    </style>
+<script id="audio-multi-source">
+(function () {
+    // 候选按序尝试：raw 直连最快但逐次随机超时，Pages 稳但实测只有约 10KB/s，
+    // 对象存储接上后排在最前。三个源的失效方式不同，所以要逐个退，而不是只挂一条。
+    var CANDIDATES = ["https://raw.githubusercontent.com/yaojgielts/ielts-site/main/audio/2026-12-17-be-661-is-jack-of-all-trades-a-compliment-in-english.mp3", "https://yaojgielts.github.io/ielts-site/audio/2026-12-17-be-661-is-jack-of-all-trades-a-compliment-in-english.mp3"];
+    var audio = document.getElementById('audio');
+    if (!audio) return;
+
+    var box = document.getElementById('audioStatus');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'audioStatus';
+        box.setAttribute('role', 'status');
+        (audio.parentNode || document.body).appendChild(box);
+    }
+
+    // 只做头部与首帧的按需取数：整集 64kbps 约 8.5MB，开页就全量预拉会把
+    // 下行流量白烧在没点播放的人身上。
+    audio.preload = 'metadata';
+
+    // 挂死的连接既不触发 error 也不触发 end，只能靠计时判定。首字节给 25s：实测 raw
+    // 成功返回时最慢到过 23.6s，设 12s 会把本来能通的源主动判死（第一版就是这么写的）。
+    // 之后每收到一次 progress 就续期，所以慢但还在收字的源不会被掐。
+    var LOAD_TIMEOUT = 25000;
+    var idx = -1;
+    var timer = null;
+    var resumeAt = 0;
+    var wasPlaying = false;
+
+    function hostOf(u) {
+        try { return new URL(u).hostname; } catch (e) { return u; }
+    }
+
+    function setStatus(text, isError) {
+        box.textContent = text || '';
+        box.className = 'audio-status' + (text ? ' show' : '') + (isError ? ' error' : '');
+    }
+
+    function stopWatchdog() {
+        if (timer) { clearTimeout(timer); timer = null; }
+    }
+
+    function armWatchdog() {
+        stopWatchdog();
+        timer = setTimeout(advance, LOAD_TIMEOUT);
+    }
+
+    function uniqueHosts(list) {
+        var seen = [];
+        list.forEach(function (u) {
+            var h = hostOf(u);
+            if (seen.indexOf(h) < 0) seen.push(h);
+        });
+        return seen;
+    }
+
+    function use(i) {
+        idx = i;
+        audio.src = CANDIDATES[i];
+        audio.load();
+        armWatchdog();
+        setStatus(
+            i === 0
+                ? '正在加载：' + hostOf(CANDIDATES[i])
+                : '第 ' + (i + 1) + '/' + CANDIDATES.length + ' 个源重试：' + hostOf(CANDIDATES[i]),
+            false
+        );
+    }
+
+    function advance() {
+        // 已经拿到元数据说明这份源是活的，之后的卡顿属于正常缓冲，不要再换源
+        if (audio.readyState >= 1) { stopWatchdog(); return; }
+        var next = idx + 1;
+        if (next >= CANDIDATES.length) {
+            stopWatchdog();
+            setStatus(
+                '音频取不到：' + uniqueHosts(CANDIDATES).join('、') + ' 都没有响应，稍后重试或刷新页面。',
+                true
+            );
+            return;
+        }
+        // 换源要保住进度和播放意图，否则听到一半遇到超时的学生会被弹回 0:00
+        resumeAt = audio.currentTime || 0;
+        wasPlaying = !audio.paused;
+        use(next);
+    }
+
+    audio.addEventListener('loadedmetadata', function () {
+        stopWatchdog();
+        setStatus('', false);
+        if (wasPlaying && resumeAt > 0 && isFinite(audio.duration) && resumeAt < audio.duration) {
+            audio.currentTime = resumeAt;
+            audio.play().catch(function () { /* 浏览器可能拒绝自动续播，忽略 */ });
+        }
+        resumeAt = 0;
+        wasPlaying = false;
+    });
+
+    // 硬错误（404/403/连接被重置）走这条，和超时共用同一个退避序列
+    audio.addEventListener('error', advance);
+
+    audio.addEventListener('progress', function () {
+        if (idx >= 0 && audio.readyState === 0) armWatchdog();
+    });
+
+    if (!CANDIDATES.length) {
+        setStatus('本集没有可用的音频地址。', true);
+    } else {
+        use(0);
+    }
+})();
+</script>
+</body>
+</html>
