@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AEE 2741: Want to Get More Bang For Your Buck?</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            /* 不能用 overflow: hidden，否则 .lang-tabs 的 sticky 失效（会被当成滚动容器） */
+            overflow: visible;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .header .meta {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .audio-player {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #eee;
+        }
+
+        audio {
+            width: 100%;
+        }
+
+        .lang-fab {
+            position: fixed;
+            z-index: 100;
+            /* left/top 由脚本初始化到右下角，拖动时实时更新；fixed 故不随页面滚动 */
+        }
+
+        .lang-fab-btn {
+            width: 52px;
+            height: 52px;
+            border: none;
+            border-radius: 50%;
+            background: #667eea;
+            color: #fff;
+            font-size: 24px;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+            touch-action: none;  /* 交给指针事件处理拖动，避免触屏滚动时误拖 */
+            user-select: none;
+        }
+
+        .lang-fab-menu {
+            position: absolute;
+            bottom: 62px;
+            right: 0;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+            padding: 6px;
+            min-width: 150px;
+            display: none;
+        }
+
+        .lang-fab.open .lang-fab-menu {
+            display: block;
+        }
+
+        .lang-fab-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 9px 10px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+            color: #333;
+            text-align: left;
+        }
+
+        .lang-fab-item:hover {
+            background: #f0f0f0;
+        }
+
+        .lang-fab-item.active {
+            background: #667eea;
+            color: #fff;
+        }
+
+        .lang-fab-item .f {
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .paragraph {
+            margin-bottom: 25px;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .paragraph.active {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+            box-shadow: 0 2px 8px rgba(255, 193, 7, 0.2);
+        }
+
+        /* 广告/无文本片段：音频在播但文本里没有对应句子，亮出「即将继续」的那一段，
+           免得高亮停在旧句上看着像卡死 */
+        .paragraph.gap-next {
+            background: #eef2ff;
+            border-left-color: #94a3b8;
+        }
+
+        .paragraph.gap-next::before {
+            content: "广告或无文本片段 · 下面即将继续";
+            display: inline-block;
+            font-size: 12px;
+            color: #64748b;
+            background: #e2e8f0;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-bottom: 8px;
+        }
+
+        .original {
+            font-size: 18px;
+            font-weight: 500;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .sentence {
+            cursor: pointer;
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .sentence.played {
+            opacity: 0.55;
+        }
+
+        .sentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .translation {
+            font-size: 16px;
+            color: #444;
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            line-height: 1.85;
+            display: none;
+        }
+
+        .translation.visible {
+            display: block;
+        }
+
+        .lang-label {
+            display: inline-block;
+            font-size: 12px;
+            color: #888;
+            background: #eceff1;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        .tsentence {
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .tsentence.played {
+            opacity: 0.6;
+        }
+
+        .tsentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .controls {
+            padding: 15px 30px;
+            background: #f8f9fa;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5a6fd6;
+        }
+
+        .btn-secondary {
+            background: #e9ecef;
+            color: #495057;
+        }
+
+        .btn-secondary:hover {
+            background: #dee2e6;
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .speed-control select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .progress {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .footer {
+            padding: 20px 30px 28px;
+            border-top: 1px solid #eee;
+            color: #888;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .footer a {
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 8px;
+            }
+
+            .header, .controls {
+                padding: 12px;
+            }
+
+            /* 窄屏把内容区/段落/译文的左右内边距压到最小，让中英对照尽量一屏放下 */
+            .content {
+                padding: 12px 6px;
+            }
+
+            .paragraph {
+                padding: 10px 6px;
+            }
+
+            .translation {
+                padding: 8px 8px;
+            }
+
+            .original {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>AEE 2741: Want to Get More Bang For Your Buck?</h1>
+            <div class="meta">
+                <span>Source: All Ears English</span> |
+                <span>Date: 2026-12-17</span>
+                 | <a href="https://www.allearsenglish.com/fluencyscore" style="color: white;">Original Link</a>
+            </div>
+        </div>
+
+        <div class="audio-player">
+            <!-- 候选地址由脚本逐个赋给 audio.src，不在这里挂多条 <source>：
+                 native source 回退只在「取回硬错误」时前进，而我们实测的失败是连接挂死
+                 （raw 那边 1.8s 到 25s 超时都有可能），浏览器既不报错也不换源，得由脚本
+                 计时判定后主动中断重连，同时才能把「哪个源失败了」显示出来。 -->
+            <audio id="audio" controls>
+                Your browser does not support the audio element.
+            </audio>
+            <div class="audio-status" id="audioStatus" role="status"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-primary" id="playPauseBtn">Play</button>
+            <div class="speed-control">
+                <label>Speed:</label>
+                <select id="speedSelect">
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1" selected>1x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="2">2x</option>
+                </select>
+            </div>
+            <div class="progress" id="progress">0:00 / 0:00</div>
+        </div>
+
+        <div class="content" id="content">
+            <div class="paragraph"><div class="original"><span class="sentence" data-start="0.090" data-end="4.450" id="sentence-0">This is an All Ears English podcast episode 2741.</span> <span class="sentence" data-start="4.450" data-end="8.270" id="sentence-1">Want to get more bang for your buck?</span> <span class="sentence" data-start="8.270" data-end="14.510" id="sentence-2">Welcome to the All Ears English podcast, downloaded more than 200 million times.</span> <span class="sentence" data-start="14.510" data-end="17.030" id="sentence-3">Are you feeling stuck with your English?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="0">이것은 모든 귀의 영어 팟캐스트 에피소드 2741입니다.</span> <span class="tsentence" data-sentence="1">돈으로 더 많은 돈을 벌고 싶니?</span> <span class="tsentence" data-sentence="2">모든 귀의 영어 팟캐스트에 오신 것을 환영합니다. 2억 번 이상 다운로드되었습니다.</span> <span class="tsentence" data-sentence="3">영어에 갇혀있다고 생각하시나요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="17.030" data-end="38.310" id="sentence-4">We&#x27;ll show you how to become fearless and fluent by focusing on connection, not perfection with your American host, Aubrey Carter, the IELTS whiz, and Lindsay McMahon, the English adventurer, coming to you from Arizona and Colorado, USA.</span> <span class="sentence" data-start="38.310" data-end="48.510" id="sentence-5">To get real time transcripts right on your phone and create your personalized vocabulary list, try the All Ears English app for iOS and Android.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="4">우리는 여러분의 미국 호스트인 오브리 카터 (Aubrey Carter) 와 영국의 모험가인 린세이 맥마존 (Lindsay McMahon) 과의 완벽한 연결에 초점을 맞추어 무겁고 유창하게 행동하는 방법을 보여드리겠습니다. 미국 애리조나와 콜로라도에서 여러분을 찾아오는</span> <span class="tsentence" data-sentence="5">휴대폰에서 실시간으로 기록을 받아서 맞춤형 어휘 목록을 만들려면 iOS 및 Android용 All Ears 영어 앱을 시도하세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="48.510" data-end="57.730" id="sentence-6">Start your seven day free trial at allearsenglish.com forward slash app.</span> <span class="sentence" data-start="57.730" data-end="67.510" id="sentence-7">Money can be a confusing topic in English, but let&#x27;s have fun with it today and learn about ways to use the word buck in English to make a statement.</span> <span class="sentence" data-start="67.510" data-end="74.640" id="sentence-8">Listen in today.</span> <span class="sentence" data-start="74.640" data-end="78.980" id="sentence-9">Do you ever start speaking English and suddenly the words disappear?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="6">Allearsenglish.com에서 7일간의 무료 테스트를 시작하세요.</span> <span class="tsentence" data-sentence="7">돈은 영어로 혼란스러운 주제일 수 있지만, 오늘 재미있게 해봅시다. 그리고 영어로 &quot;buck&quot;라는 단어를 어떤 말을 하기 위해 사용하는 방법에 대해 알아보자.</span> <span class="tsentence" data-sentence="8">오늘 들어봐</span> <span class="tsentence" data-sentence="9">영어로 말하기 시작해서 갑자기 단어가 사라진 적이 있나요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="78.980" data-end="86.220" id="sentence-10">You pause too much, you hesitate, you know what you want to say, but only later, not in the moment when it matters.</span> <span class="sentence" data-start="86.220" data-end="90.220" id="sentence-11">This is where your fluency is breaking down and it&#x27;s fixable.</span> <span class="sentence" data-start="90.220" data-end="93.500" id="sentence-12">That&#x27;s why we created our two minute fluency quiz.</span> <span class="sentence" data-start="93.500" data-end="96.700" id="sentence-13">It shows you your exact English level right now.</span> <span class="sentence" data-start="96.700" data-end="99.020" id="sentence-14">So you know what to work on next.</span> <span class="sentence" data-start="99.020" data-end="101.860" id="sentence-15">Are you B1, B2 or C1?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="10">너무 많이 멈추고, 망설이고, 무슨 말을 해야 하는지 알지만, 나중에만, 중요한 순간에 그러지 않습니다.</span> <span class="tsentence" data-sentence="11">여기서 유동성이 떨어지고 있어 고칠 수 있습니다.</span> <span class="tsentence" data-sentence="12">그래서 2분짜리 유창성 퀴즈를 만들었습니다.</span> <span class="tsentence" data-sentence="13">지금 여러분의 정확한 영어 수준을 보여줍니다.</span> <span class="tsentence" data-sentence="14">그럼 다음 작업이 무엇인지 알 수 있어요.</span> <span class="tsentence" data-sentence="15">당신은 B1, B2 또는 C1입니까?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="101.860" data-end="102.860" id="sentence-16">Find out.</span> <span class="sentence" data-start="102.860" data-end="113.250" id="sentence-17">Go now to allearsenglish.com slash fluency score and get clarity on your English level and how you can improve this year, starting today.</span> <span class="sentence" data-start="113.250" data-end="114.250" id="sentence-18">One more time.</span> <span class="sentence" data-start="114.250" data-end="121.250" id="sentence-19">Go to allearsenglish.com slash f l u e n c y s c o r e.</span> <span class="sentence" data-start="121.250" data-end="131.000" id="sentence-20">Hey Lindsay, how are you doing?</span> <span class="sentence" data-start="131.000" data-end="132.000" id="sentence-21">Doing great Aubrey.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="16">알아봐</span> <span class="tsentence" data-sentence="17">이제 allearsenglish.com에 가서 유창성 점수를 줄이고 영어 수준과 올해부터 어떻게 개선할 수 있는지 명확하게 알아보세요.</span> <span class="tsentence" data-sentence="18">한 번 더 해봐</span> <span class="tsentence" data-sentence="19">allearsenglish.com에 가서 slash f u e n c y s c o r e .</span> <span class="tsentence" data-sentence="20">랜디스, 안녕하세요?</span> <span class="tsentence" data-sentence="21">오브리 잘하고 있어</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="132.000" data-end="133.000" id="sentence-22">How&#x27;s it going?</span> <span class="sentence" data-start="133.000" data-end="134.000" id="sentence-23">Excellent.</span> <span class="sentence" data-start="134.000" data-end="135.000" id="sentence-24">I&#x27;m curious.</span> <span class="sentence" data-start="135.000" data-end="138.160" id="sentence-25">Do you say dollars or bucks more often?</span> <span class="sentence" data-start="138.160" data-end="141.840" id="sentence-26">Oh, I think I say bucks more than the average person.</span> <span class="sentence" data-start="141.840" data-end="142.840" id="sentence-27">Oh yeah.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="22">어땠어?</span> <span class="tsentence" data-sentence="23">- 훌륭해요</span> <span class="tsentence" data-sentence="24">궁금해서요.</span> <span class="tsentence" data-sentence="25">더 자주 달러나 달러라고 말합니까?</span> <span class="tsentence" data-sentence="26">보통 사람보다 더 많은 돈이라고 생각합니다.</span> <span class="tsentence" data-sentence="27">오, 그래.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="142.840" data-end="144.120" id="sentence-28">Yeah, I think I do.</span> <span class="sentence" data-start="144.120" data-end="146.960" id="sentence-29">I think I&#x27;m kind of a casual person.</span> <span class="sentence" data-start="146.960" data-end="147.960" id="sentence-30">I like the word bucks.</span> <span class="sentence" data-start="147.960" data-end="149.360" id="sentence-31">Yeah, because it is more casual.</span> <span class="sentence" data-start="149.360" data-end="150.360" id="sentence-32">50 bucks.</span> <span class="sentence" data-start="151.160" data-end="152.160" id="sentence-33">Yeah, right.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="28">그래, 그럴 것 같아</span> <span class="tsentence" data-sentence="29">저는 좀 편한 사람이라고 생각합니다.</span> <span class="tsentence" data-sentence="30">&#x27;불&#x27;라는 말은 맘에 들어요</span> <span class="tsentence" data-sentence="31">예, 좀 더 편리하기 때문입니다.</span> <span class="tsentence" data-sentence="32">50달러.</span> <span class="tsentence" data-sentence="33">네, 맞아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="152.160" data-end="153.160" id="sentence-34">Uh huh.</span> <span class="sentence" data-start="153.160" data-end="154.160" id="sentence-35">For sure.</span> <span class="sentence" data-start="154.160" data-end="158.680" id="sentence-36">This came up in a recent episode where we were talking about how like, when do we say dollars?</span> <span class="sentence" data-start="158.680" data-end="159.680" id="sentence-37">When do we say bucks?</span> <span class="sentence" data-start="159.680" data-end="166.520" id="sentence-38">And then Michelle and I taught the phrase to feel like a million bucks, which inspired us to do this series.</span> <span class="sentence" data-start="166.520" data-end="167.700" id="sentence-39">Because which would you say?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="34">,</span> <span class="tsentence" data-sentence="35">확실해</span> <span class="tsentence" data-sentence="36">이것은 최근에 한 에피소드에서 나왔는데, 우리가 언제 달러라고 말하는지에 대해 얘기하고 있었습니다.</span> <span class="tsentence" data-sentence="37">언제 돈이라고?</span> <span class="tsentence" data-sentence="38">그리고 나서 미셸과 저는 이 문장을 가르쳐서 백만 달러처럼 느껴지게 했습니다. 그래서 우리는 이 시리즈를 만들게 되었습니다.</span> <span class="tsentence" data-sentence="39">무슨 말을 하겠니?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="167.700" data-end="171.120" id="sentence-40">Would you say I feel like a million dollars or I feel like a million bucks?</span> <span class="sentence" data-start="171.120" data-end="172.120" id="sentence-41">Probably bucks.</span> <span class="sentence" data-start="172.120" data-end="177.920" id="sentence-42">I think bucks is more fun to say, but I also think that it&#x27;s okay to say I feel like a million dollars.</span> <span class="sentence" data-start="177.920" data-end="178.920" id="sentence-43">Absolutely.</span> <span class="sentence" data-start="178.920" data-end="180.520" id="sentence-44">We&#x27;re going to hear both of these.</span> <span class="sentence" data-start="180.520" data-end="181.960" id="sentence-45">They&#x27;re both extremely common.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="40">내가 백만 달러나 백만 달러처럼 느껴진다고 생각하시나요?</span> <span class="tsentence" data-sentence="41">아마 돈.</span> <span class="tsentence" data-sentence="42">더 재밌는 건 돈이라고 말하지만, 백만 달러처럼 느껴진다고 말하는 것도 괜찮다고 생각합니다.</span> <span class="tsentence" data-sentence="43">- 아녜요</span> <span class="tsentence" data-sentence="44">둘 다 들어보겠습니다.</span> <span class="tsentence" data-sentence="45">둘 다 매우 흔합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="181.960" data-end="186.520" id="sentence-46">But for some phrases, we always use either bucks or dollars.</span> <span class="sentence" data-start="186.520" data-end="188.440" id="sentence-47">So this is going to be great.</span> <span class="sentence" data-start="188.440" data-end="195.360" id="sentence-48">Stay to the end for details about that episode where Michelle and I taught about feeling like a million bucks or feeling like a million dollars if you missed it.</span> <span class="sentence" data-start="195.360" data-end="203.600" id="sentence-49">And then today we&#x27;re going to share when you should say bucks and when to say dollars along with idioms.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="46">하지만 어떤 문장에서는 항상 돈이나 달러를 사용합니다.</span> <span class="tsentence" data-sentence="47">그래서 이것은 훌륭하게 될 것입니다.</span> <span class="tsentence" data-sentence="48">그 에피소드에 대한 자세한 내용은 미셸과 제가 가르쳤던 이야기입니다. 만약 당신이 놓친다면 백만 달러나 같은 느낌을 받을 수 있다고요.</span> <span class="tsentence" data-sentence="49">그리고 오늘 우리는 언제 돈이라고 말해야 하는지, 언제 달러라고 말해야 하는지를 아이디움과 함께 공유할 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="203.600" data-end="209.020" id="sentence-50">Because yeah, we use a lot of idioms in English with both of these, right?</span> <span class="sentence" data-start="209.580" data-end="213.400" id="sentence-51">Aubrey, when was the last time you felt like a million bucks?</span> <span class="sentence" data-start="213.400" data-end="214.400" id="sentence-52">Hmm.</span> <span class="sentence" data-start="214.400" data-end="218.360" id="sentence-53">You know, I went and stayed at the sanctuary with my husband.</span> <span class="sentence" data-start="218.360" data-end="220.480" id="sentence-54">He had a work event there.</span> <span class="sentence" data-start="220.480" data-end="221.640" id="sentence-55">And it&#x27;s here in town.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="50">왜냐하면, 네, 우리는 이 둘 모두와 함께 영어에서 많은 어휘를 사용합니다, 그렇죠?</span> <span class="tsentence" data-sentence="51">오브리, 마지막으로 백만 달러를 원했던 건 언제였어?</span> <span class="tsentence" data-sentence="52">.</span> <span class="tsentence" data-sentence="53">아시다시피, 저는 제 남편과 함께 성원에 머물렀습니다.</span> <span class="tsentence" data-sentence="54">그는 그곳에서 일 행사를 했습니다.</span> <span class="tsentence" data-sentence="55">그리고 이 도시에 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="221.640" data-end="227.020" id="sentence-56">So I was able to go and it&#x27;s this super fancy resort right at the base of Camelback Mountain.</span> <span class="sentence" data-start="227.020" data-end="228.640" id="sentence-57">And I kind of did feel like a million bucks.</span> <span class="sentence" data-start="228.640" data-end="236.200" id="sentence-58">I like wore my nicest dressed dinner and everything was really fancy whenever things are fancier and you have to dress up nicely, right?</span> <span class="sentence" data-start="236.200" data-end="238.520" id="sentence-59">Then you can&#x27;t help but feel like a million bucks.</span> <span class="sentence" data-start="238.560" data-end="242.040" id="sentence-60">I love this expression to describe times when you feel great.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="56">그래서 저는 갈 수 있었고 Camelback Mountain의 밑바닥에 있는 멋진 리조트입니다.</span> <span class="tsentence" data-sentence="57">그리고 저는 백만 달러처럼 느껴졌습니다.</span> <span class="tsentence" data-sentence="58">내가 가장 멋진 옷을 입고 저녁을 먹었고, 모든 것이 정말 멋졌어요. 더 멋있는 일이면, 그리고 당신은 잘 옷을 입어야 합니다.</span> <span class="tsentence" data-sentence="59">그러면 당신은 백만 달러처럼 느껴지 않을 수 없습니다.</span> <span class="tsentence" data-sentence="60">이 표현은 기분이 좋아진 때를 묘사하는 것을 좋아합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="242.040" data-end="244.600" id="sentence-61">I felt like a million bucks last Thursday.</span> <span class="sentence" data-start="244.600" data-end="247.800" id="sentence-62">My friend was in town and we went to a midday movie.</span> <span class="sentence" data-start="247.800" data-end="249.242" id="sentence-63">It was just like 1 p.m.</span> <span class="sentence" data-start="249.242" data-end="250.120" id="sentence-64">on a Thursday.</span> <span class="sentence" data-start="250.120" data-end="251.120" id="sentence-65">We&#x27;re going to a movie.</span> <span class="sentence" data-start="251.120" data-end="252.120" id="sentence-66">It was fantastic.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="61">지난 목요일에 백만 달러처럼 느껴졌습니다.</span> <span class="tsentence" data-sentence="62">내 친구가 마을에 있었고, 우리는 점심 영화로 갔습니다.</span> <span class="tsentence" data-sentence="63">오후 1시쯤이었죠.</span> <span class="tsentence" data-sentence="64">목요일.</span> <span class="tsentence" data-sentence="65">영화로 가자</span> <span class="tsentence" data-sentence="66">정말 멋졌어요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="252.120" data-end="254.880" id="sentence-67">I would like a Thursday movie.</span> <span class="sentence" data-start="254.880" data-end="256.200" id="sentence-68">I would feel like a million bucks.</span> <span class="sentence" data-start="256.200" data-end="257.200" id="sentence-69">Yes.</span> <span class="sentence" data-start="257.200" data-end="258.200" id="sentence-70">I was like, I&#x27;m cheating.</span> <span class="sentence" data-start="258.200" data-end="259.640" id="sentence-71">Like it feels great.</span> <span class="sentence" data-start="259.640" data-end="265.280" id="sentence-72">I&#x27;m getting my seat reclined and eating my popcorn like it was just it feels good to go outside of the norm sometimes.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="67">목요일 영화를 보고 싶어요.</span> <span class="tsentence" data-sentence="68">저는 백만 달러처럼 느껴질 겁니다.</span> <span class="tsentence" data-sentence="69">- 그래요</span> <span class="tsentence" data-sentence="70">내가 속이고 있다고 생각했어요.</span> <span class="tsentence" data-sentence="71">멋져 느껴진 것 같아.</span> <span class="tsentence" data-sentence="72">저는 앉아서 팝콘을 먹고 있습니다. 가끔은 평범하지 않은 기분이죠.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="265.280" data-end="266.280" id="sentence-73">Totally.</span> <span class="sentence" data-start="266.280" data-end="267.280" id="sentence-74">Right.</span> <span class="sentence" data-start="267.280" data-end="268.880" id="sentence-75">I love your regular schedule, like cheating.</span> <span class="sentence" data-start="268.880" data-end="269.880" id="sentence-76">Yeah.</span> <span class="sentence" data-start="269.880" data-end="273.200" id="sentence-77">You feel like you&#x27;re skipping school, skipping work just to do something fun.</span> <span class="sentence" data-start="273.200" data-end="274.200" id="sentence-78">Yeah.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="73">- 아녜요</span> <span class="tsentence" data-sentence="74">네, 맞아요</span> <span class="tsentence" data-sentence="75">속임수 같은 일정을 좋아해요</span> <span class="tsentence" data-sentence="76">- 그래요</span> <span class="tsentence" data-sentence="77">학교를 건너뛰고 일을 건너뛰는 것 같은 느낌이 들어요. 재밌는 일을 하기 위해서요.</span> <span class="tsentence" data-sentence="78">- 그래요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="274.200" data-end="277.680" id="sentence-79">So I bet our listeners can think of the last time they felt like a million bucks, right?</span> <span class="sentence" data-start="277.680" data-end="280.520" id="sentence-80">This is a topic that evokes emotion, don&#x27;t you think?</span> <span class="sentence" data-start="280.520" data-end="281.520" id="sentence-81">Absolutely.</span> <span class="sentence" data-start="281.520" data-end="282.520" id="sentence-82">Yes, I agree.</span> <span class="sentence" data-start="282.520" data-end="287.400" id="sentence-83">So we&#x27;ll share at the end when details about that episode because that was really interesting.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="79">그래서 우리 청중들이 마지막으로 백만 달러처럼 느꼈던 때를 떠올릴 수 있을 겁니다.</span> <span class="tsentence" data-sentence="80">이건 감동을 불러일으키는 주제, 그렇지 않나요?</span> <span class="tsentence" data-sentence="81">- 아녜요</span> <span class="tsentence" data-sentence="82">네, 동의합니다.</span> <span class="tsentence" data-sentence="83">그래서 우리는 그 에피소드에 대한 자세한 내용을 마지막에 공유할 것입니다. 왜냐하면 그것은 정말 흥미로운 일이었기 때문입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="287.400" data-end="294.320" id="sentence-84">Other ways that we say that as well, but let&#x27;s briefly share when we&#x27;re more likely to say bucks and when we&#x27;re more likely to say dollars, right?</span> <span class="sentence" data-start="294.320" data-end="295.320" id="sentence-85">Bucks.</span> <span class="sentence" data-start="295.360" data-end="297.600" id="sentence-86">It often downplays how much something costs.</span> <span class="sentence" data-start="297.600" data-end="299.560" id="sentence-87">Like you said, it&#x27;s more casual.</span> <span class="sentence" data-start="299.560" data-end="302.720" id="sentence-88">So you might say like, can you believe I got this for just 10 bucks?</span> <span class="sentence" data-start="302.720" data-end="305.320" id="sentence-89">And I&#x27;m trying to emphasize how cheap it was.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="84">다른 방법으로도 그렇게 말할 수 있습니다. 하지만 우리가 더 많은 돈을 쓸 확률과 더 많은 달러를 사용할 확률을 간략하게 공유합시다.</span> <span class="tsentence" data-sentence="85">돈.</span> <span class="tsentence" data-sentence="86">그것은 종종 어떤 것이 얼마나 많은가를 과소화합니다.</span> <span class="tsentence" data-sentence="87">당신이 말했듯이, 그것은 더 캐주얼.</span> <span class="tsentence" data-sentence="88">그래서 여러분은 이렇게 말할 수 있습니다. 제가 이것을 10달러에 샀다고 믿으세요?</span> <span class="tsentence" data-sentence="89">그리고 그것이 얼마나 저렴했는지 강조하려고 노력합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="305.320" data-end="308.320" id="sentence-90">Yeah, I&#x27;ve never thought of it that way, but I think that&#x27;s true.</span> <span class="sentence" data-start="308.320" data-end="312.680" id="sentence-91">I think because it is more casual, it&#x27;s kind of saying it in passing, right?</span> <span class="sentence" data-start="312.680" data-end="314.920" id="sentence-92">So bucks is the choice when you downplay it.</span> <span class="sentence" data-start="314.920" data-end="318.360" id="sentence-93">I&#x27;m hoping to find jeans for under 30 bucks.</span> <span class="sentence" data-start="318.360" data-end="319.360" id="sentence-94">Exactly.</span> <span class="sentence" data-start="319.360" data-end="320.840" id="sentence-95">Or and the dollars is the opposite.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="90">그래, 그런 생각을 한 적이 없지만 그건 사실이라고 생각합니다.</span> <span class="tsentence" data-sentence="91">제가 생각하기에, 좀 더 편리해서, 그냥 지나가면서 말하는 것 같군요.</span> <span class="tsentence" data-sentence="92">그래서 버크스는 선택의 여지가 있습니다.</span> <span class="tsentence" data-sentence="93">30달러 이하의 청바지를 찾길 바랍니다.</span> <span class="tsentence" data-sentence="94">- 맞아요</span> <span class="tsentence" data-sentence="95">아니면 달러는 그 반대입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="320.840" data-end="324.280" id="sentence-96">We often will use it to emphasize how expensive something was.</span> <span class="sentence" data-start="324.360" data-end="333.800" id="sentence-97">I might say that cost 200 dollars and I wouldn&#x27;t say that cost 200 bucks because then it sounds like cheaper if I say bucks.</span> <span class="sentence" data-start="333.800" data-end="339.800" id="sentence-98">It always makes me laugh when people say something like, I can&#x27;t believe we have to spend money on this.</span> <span class="sentence" data-start="339.800" data-end="341.560" id="sentence-99">And I&#x27;m like, what else are you going to spend on it?</span> <span class="sentence" data-start="341.560" data-end="345.920" id="sentence-100">Of course, it&#x27;s money, you know, this should be free.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="96">우리는 종종 무언가를 얼마나 비싼지 강조하기 위해 그것을 사용합니다.</span> <span class="tsentence" data-sentence="97">그건 200달러라고 말할 수도 있고, 200달러라는 말은 하지 않을 수도 있습니다. 왜냐하면 그렇게 하면 더 저렴하게 들릴 수 있기 때문입니다.</span> <span class="tsentence" data-sentence="98">사람들이 이런 말을 할 때 항상 웃게 되죠. 우리가 이 일에 돈을 써야 한다고 믿기 힘들어요.</span> <span class="tsentence" data-sentence="99">그리고 제가 묻습니다. 더 많은 돈을 벌면 어떨까요?</span> <span class="tsentence" data-sentence="100">물론 돈이야, 이건 무료야</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="345.920" data-end="350.440" id="sentence-101">I feel like money is the only thing we it&#x27;s our currency, right?</span> <span class="sentence" data-start="350.440" data-end="353.120" id="sentence-102">It&#x27;s just what I hear native speakers say that anyway.</span> <span class="sentence" data-start="353.840" data-end="356.800" id="sentence-103">We have our little language quirks and the things that we notice, right?</span> <span class="sentence" data-start="358.000" data-end="360.800" id="sentence-104">So yeah, 200 dollars, right?</span> <span class="sentence" data-start="361.440" data-end="366.640" id="sentence-105">Or I got two estimates and chose the one that was 500 dollars less.</span> <span class="sentence" data-start="366.640" data-end="371.840" id="sentence-106">So I&#x27;m sort of trying to emphasize that the amount is bigger when I say dollars.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="101">돈만이 우리의 화폐처럼 느껴지죠?</span> <span class="tsentence" data-sentence="102">어르신들이 그렇게 말하는 걸 듣곤 합니다.</span> <span class="tsentence" data-sentence="103">우리는 우리의 작은 언어 특색과 우리가 알아차리는 것들을 가지고 있습니다, 그렇죠?</span> <span class="tsentence" data-sentence="104">200달러죠?</span> <span class="tsentence" data-sentence="105">아니면 두 개의 추정치를 받아서 500달러가 적었던 것을 선택했습니다.</span> <span class="tsentence" data-sentence="106">그래서 저는 달러라고 말할 때 그 금액이 더 크다는 것을 강조하려고 합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="371.840" data-end="373.040" id="sentence-107">Yes.</span> <span class="sentence" data-start="373.040" data-end="377.200" id="sentence-108">So we&#x27;re going to get into some idioms with the word buck now, right?</span> <span class="sentence" data-start="378.240" data-end="380.960" id="sentence-109">And I&#x27;m excited because money is a big topic.</span> <span class="sentence" data-start="380.960" data-end="381.920" id="sentence-110">Absolutely, right?</span> <span class="sentence" data-start="381.920" data-end="392.000" id="sentence-111">There are so many phrases that have either bucks or dollars, but definitely follow the podcast here for part two, where we&#x27;ll share idioms where we use the word dollars.</span> <span class="sentence" data-start="392.000" data-end="393.760" id="sentence-112">And it does matter for all of these.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="107">- 그래요</span> <span class="tsentence" data-sentence="108">그래서 우리는 이제 &quot;buck&quot;이라는 단어에 대해 몇 가지 모언어에 들어갈 것입니다, 그렇죠?</span> <span class="tsentence" data-sentence="109">그리고 저는 흥분합니다. 왜냐하면 돈이 큰 주제이기 때문입니다.</span> <span class="tsentence" data-sentence="110">확실히, 그렇죠?</span> <span class="tsentence" data-sentence="111">많은 문장들이 돈이나 달러를 가지고 있습니다. 하지만 확실히 두번째 부분에 대한 포드캐스트를 따라가세요. 여기서 우리는 달러라는 단어를 사용하는 어휘를 공유할 것입니다.</span> <span class="tsentence" data-sentence="112">그리고 이 모든 것에 있어 중요한 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="393.760" data-end="399.600" id="sentence-113">It&#x27;s going to sound right to have bucks in today&#x27;s idioms and dollars in part two.</span> <span class="sentence" data-start="399.600" data-end="399.840" id="sentence-114">Yeah.</span> <span class="sentence" data-start="399.840" data-end="405.440" id="sentence-115">But before we get into this, I mean, we&#x27;re about to teach our listeners a bunch of phrases talking about money.</span> <span class="sentence" data-start="405.440" data-end="411.120" id="sentence-116">And we&#x27;ve told them before money, sex, other politics.</span> <span class="sentence" data-start="411.120" data-end="413.680" id="sentence-117">Politics are off-limit topics.</span> <span class="sentence" data-start="413.680" data-end="415.760" id="sentence-118">So what gives, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="113">오늘날의 모호화와 두 번째 부분에서 달러가 있다는 것은 옳다고 들릴 것입니다.</span> <span class="tsentence" data-sentence="114">- 그래요</span> <span class="tsentence" data-sentence="115">하지만 이 문제에 들어가기 전에 우리는 청중들에게 돈에 대해 말하는 문장을 가르쳐 줄 것입니다.</span> <span class="tsentence" data-sentence="116">그리고 우리는 돈, 섹스, 다른 정치에 대해 이야기했습니다.</span> <span class="tsentence" data-sentence="117">정치는 제한적인 주제입니다.</span> <span class="tsentence" data-sentence="118">그럼 무슨 일이죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="415.760" data-end="417.440" id="sentence-119">Yeah, this is interesting.</span> <span class="sentence" data-start="417.440" data-end="421.600" id="sentence-120">So this is very different than asking someone how much money do you make, right?</span> <span class="sentence" data-start="421.600" data-end="426.400" id="sentence-121">Yes, that question is almost always off limits in US culture.</span> <span class="sentence" data-start="426.400" data-end="438.000" id="sentence-122">But we have so many idioms that are really about money, that have either the word bucks or dollars, that are really unrelated to like this uncomfortable conversation of asking about someone&#x27;s salary.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="119">네, 흥미롭네요</span> <span class="tsentence" data-sentence="120">그래서 이것은 누군가에게 당신이 얼마나 많은 돈을 벌는지 묻는 것과 매우 다릅니다.</span> <span class="tsentence" data-sentence="121">네, 그 질문은 미국 문화에서 거의 항상 금지되어 있습니다.</span> <span class="tsentence" data-sentence="122">하지만 돈이나 달러라는 단어와 관련된 많은 모호어들이 있습니다. 누군가의 급여에 대해 물어보는 불편한 대화와 전혀 관련이 없습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="438.000" data-end="444.160" id="sentence-123">Yeah, or asking about how much money someone has in the bank, another aspect of that taboo topic.</span> <span class="sentence" data-start="444.160" data-end="445.440" id="sentence-124">So these aren&#x27;t taboo topics.</span> <span class="sentence" data-start="445.440" data-end="447.040" id="sentence-125">Often it&#x27;s about saving money.</span> <span class="sentence" data-start="447.040" data-end="448.720" id="sentence-126">Absolutely not a taboo topic.</span> <span class="sentence" data-start="448.720" data-end="451.520" id="sentence-127">It&#x27;s a great topic of conversation starting, right?</span> <span class="sentence" data-start="451.520" data-end="452.240" id="sentence-128">Exactly.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="123">은행에 얼마나 많은 돈이 있는지 물어보는 것도 tabu의 또 다른 측면입니다.</span> <span class="tsentence" data-sentence="124">그래서 이건 금기적인 주제가 아닙니다.</span> <span class="tsentence" data-sentence="125">종종 돈 절약에 관한 것입니다.</span> <span class="tsentence" data-sentence="126">절대 금기된 주제가 아닙니다.</span> <span class="tsentence" data-sentence="127">대화가 시작되는 좋은 주제죠?</span> <span class="tsentence" data-sentence="128">- 맞아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="453.200" data-end="454.160" id="sentence-129">All right, let&#x27;s get into it.</span> <span class="sentence" data-start="454.160" data-end="455.280" id="sentence-130">What&#x27;s the first one?</span> <span class="sentence" data-start="455.280" data-end="458.080" id="sentence-131">All right, the first one is more bang for your buck.</span> <span class="sentence" data-start="458.080" data-end="463.520" id="sentence-132">This means getting more value or benefit for the money you spent on something.</span> <span class="sentence" data-start="463.520" data-end="468.480" id="sentence-133">Yeah, so you could say I bought a refurbished laptop because it offered more bang for my buck.</span> <span class="sentence" data-start="468.480" data-end="470.960" id="sentence-134">Yeah, that means it had more bells and whistles, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="129">좋아, 시작해 보죠.</span> <span class="tsentence" data-sentence="130">첫 번째가 뭐죠?</span> <span class="tsentence" data-sentence="131">좋아, 첫 번째는 더 많은 돈을 벌 수 있습니다.</span> <span class="tsentence" data-sentence="132">이것은 당신이 어떤 것에 지출한 돈에 대해 더 많은 가치를 얻거나 이익을 얻는 것을 의미합니다.</span> <span class="tsentence" data-sentence="133">네, 그래서 내가 리모델링된 노트북을 샀다고 말할 수 있는데 그건 내 돈에 더 많은 돈을 줬거든요.</span> <span class="tsentence" data-sentence="134">그래, 더 많은 벨과 휘파람이 있었겠죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="470.960" data-end="471.840" id="sentence-135">More features.</span> <span class="sentence" data-start="471.840" data-end="474.000" id="sentence-136">It was more impressive for the price.</span> <span class="sentence" data-start="474.640" data-end="477.680" id="sentence-137">Or maybe let&#x27;s go to the buffet instead of that expensive restaurant.</span> <span class="sentence" data-start="477.680" data-end="479.200" id="sentence-138">We&#x27;ll get more bang for our buck.</span> <span class="sentence" data-start="479.200" data-end="482.480" id="sentence-139">That&#x27;s sort of like we&#x27;re getting more quantity of food for the price.</span> <span class="sentence" data-start="482.480" data-end="487.280" id="sentence-140">Although usually buffets are not more bang for your buck because they&#x27;re usually not that good.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="135">더 많은 기능이 있습니다.</span> <span class="tsentence" data-sentence="136">가격에 비해 더 인상적이었습니다.</span> <span class="tsentence" data-sentence="137">아니면 비싼 식당 대신 부페에 가자</span> <span class="tsentence" data-sentence="138">우리 돈으로 더 많은 돈을 벌게 될 거야</span> <span class="tsentence" data-sentence="139">그것은 우리가 가격에 더 많은 양의 음식을 얻는 것과 같습니다.</span> <span class="tsentence" data-sentence="140">하지만 보통 버페는 더 좋은 게 아니죠. 왜냐하면 보통 그렇게 좋지 않기 때문이죠.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="487.280" data-end="491.200" id="sentence-141">Well, in there, the nicer ones are so expensive now.</span> <span class="sentence" data-start="491.200" data-end="492.640" id="sentence-142">I don&#x27;t know if you have where you live.</span> <span class="sentence" data-start="492.640" data-end="494.720" id="sentence-143">There&#x27;s like Fogo de Chao and Radijos.</span> <span class="sentence" data-start="494.720" data-end="501.040" id="sentence-144">There&#x27;s some that are like Brazilian buffets that are high quality and really good food, but they&#x27;re extremely pricey.</span> <span class="sentence" data-start="502.000" data-end="506.080" id="sentence-145">Yeah, no, that&#x27;s sometimes it&#x27;s not more bang for our buck, but we can decide, right?</span> <span class="sentence" data-start="506.080" data-end="507.360" id="sentence-146">You can say your opinion here.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="141">저기, 더 좋은 것들은 너무 비싸지</span> <span class="tsentence" data-sentence="142">당신이 살고 있는 곳이 있는지 모르겠어요.</span> <span class="tsentence" data-sentence="143">Fogo de Chao와 Radijos 같은 것들이 있습니다.</span> <span class="tsentence" data-sentence="144">몇몇은 브라질 버페처럼 고품질의 음식이고 정말 좋은 음식이지만 매우 비싸죠.</span> <span class="tsentence" data-sentence="145">네, 아니, 가끔은 우리 돈 때문에 더 이상 안되지만 우리가 결정할 수 있어, 맞죠?</span> <span class="tsentence" data-sentence="146">여기서 자신의 의견을 말할 수 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="507.360" data-end="509.440" id="sentence-147">Great way to connect in a conversation.</span> <span class="sentence" data-start="509.440" data-end="510.560" id="sentence-148">Exactly, absolutely.</span> <span class="sentence" data-start="510.560" data-end="512.480" id="sentence-149">Earn an honest buck is another one.</span> <span class="sentence" data-start="513.120" data-end="514.160" id="sentence-150">What does this mean?</span> <span class="sentence" data-start="514.160" data-end="517.600" id="sentence-151">Yeah, this means to earn money through honest hard work.</span> <span class="sentence" data-start="517.600" data-end="521.760" id="sentence-152">So for example, he works long hours as a mechanic to earn an honest buck.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="147">대화에서 연결하는 좋은 방법이죠.</span> <span class="tsentence" data-sentence="148">정확히, 절대적으로.</span> <span class="tsentence" data-sentence="149">정직한 돈을 벌는 건 또 다른 일이죠.</span> <span class="tsentence" data-sentence="150">이게 무슨 뜻이야?</span> <span class="tsentence" data-sentence="151">네, 이것은 정직한 열심히 일함으로써 돈을 벌 수 있다는 뜻입니다.</span> <span class="tsentence" data-sentence="152">예를 들어, 그는 정직한 돈을 벌기 위해 기계로 오랜 시간 일합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="521.840" data-end="528.400" id="sentence-153">So it&#x27;s like versus someone who&#x27;s like a drug dealer or money laundering, that would not be an honest buck, right?</span> <span class="sentence" data-start="528.400" data-end="530.880" id="sentence-154">They&#x27;re earning money doing something illegal.</span> <span class="sentence" data-start="530.880" data-end="535.120" id="sentence-155">This is like any career that is just like a legal profession.</span> <span class="sentence" data-start="535.120" data-end="537.730" id="sentence-156">You&#x27;d say they&#x27;re earning an honest buck.</span> <span class="sentence" data-start="537.730" data-end="542.610" id="sentence-157">So not in the legal profession, but legal, like not just lawful.</span> <span class="sentence" data-start="542.610" data-end="544.930" id="sentence-158">Anything that&#x27;s not against the law.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="153">마약 거래자나 돈세탁자 같은 사람과 비교하면 정직한 돈이 되지 않겠죠?</span> <span class="tsentence" data-sentence="154">불법적인 일을 하면서 돈을 벌고 있어요.</span> <span class="tsentence" data-sentence="155">이것은 변호사 직업과 같은 모든 직업과 같습니다.</span> <span class="tsentence" data-sentence="156">그들은 정직한 돈을 벌고 있다고 해도 과언이 아닙니다.</span> <span class="tsentence" data-sentence="157">그래서 변호사 직업에서는 아닙니다. 법적으로요. 그냥 합법적인 것은 아닙니다.</span> <span class="tsentence" data-sentence="158">법에 어긋나지 않는 모든 것.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="544.930" data-end="546.290" id="sentence-159">Right, anything that&#x27;s not against law.</span> <span class="sentence" data-start="546.290" data-end="550.290" id="sentence-160">So for example, my grandfather ran a small grocery store for 40 years.</span> <span class="sentence" data-start="550.290" data-end="552.610" id="sentence-161">He always believed in earning an honest buck.</span> <span class="sentence" data-start="553.650" data-end="554.290" id="sentence-162">So this is interesting.</span> <span class="sentence" data-start="554.290" data-end="559.330" id="sentence-163">This was a common phrase where I grew up, and it&#x27;s really not about whether something&#x27;s illegal or not.</span> <span class="sentence" data-start="559.330" data-end="564.690" id="sentence-164">It&#x27;s more about someone working hard for their money at any job, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="159">맞아요, 법에 어긋나지 않는 모든 것.</span> <span class="tsentence" data-sentence="160">예를 들어, 할아버지는 40년간 작은 식료품 가게를 운영했습니다.</span> <span class="tsentence" data-sentence="161">그는 항상 정직한 돈을 버는 것을 믿었습니다.</span> <span class="tsentence" data-sentence="162">그래서 이것은 흥미롭습니다.</span> <span class="tsentence" data-sentence="163">제가 자랐던 곳에서 흔히 쓰이는 말이에요. 이건 불법적인 것이 아닌지에 대한 이야기가 아닙니다.</span> <span class="tsentence" data-sentence="164">어떤 직장에서든 돈을 벌기 위해 열심히 일하는 사람, 그렇죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="564.690" data-end="570.150" id="sentence-165">That every profession is respectable regardless of what it is and how much that person might make.</span> <span class="sentence" data-start="570.150" data-end="577.270" id="sentence-166">Yeah, I mean, I think this reflects on the post-World War II American cultural values of hard work, right?</span> <span class="sentence" data-start="577.990" data-end="579.910" id="sentence-167">And what built the economy, right?</span> <span class="sentence" data-start="580.390" data-end="583.430" id="sentence-168">In the 50s and 60s and how our economy started to boom.</span> <span class="sentence" data-start="583.430" data-end="584.630" id="sentence-169">Like this is a huge...</span> <span class="sentence" data-start="585.430" data-end="587.910" id="sentence-170">And I don&#x27;t know if it&#x27;s exactly the same in other cultures.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="165">모든 직업은 어떤 직업이든 그 사람이 얼마나 많은 돈을 벌 수 있는지 여부와 상관없이 존경받는 직업입니다.</span> <span class="tsentence" data-sentence="166">제2차 세계대전 이후의 미국 문화가 열심히 일하는 것을 반영한 것 같습니다.</span> <span class="tsentence" data-sentence="167">그리고 경제를 만들어낸 것은 무엇일까요?</span> <span class="tsentence" data-sentence="168">50년대와 60년대, 그리고 우리 경제가 어떻게 번성하기 시작했는가.</span> <span class="tsentence" data-sentence="169">이건 거대한...</span> <span class="tsentence" data-sentence="170">다른 문화권에서도 마찬가지인지는 모르겠습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="587.910" data-end="594.470" id="sentence-171">Maybe it is, maybe it isn&#x27;t, but it is one of the things that I think we take pride in or like our parents&#x27; generation have always taken pride in this.</span> <span class="sentence" data-start="595.030" data-end="598.630" id="sentence-172">So it&#x27;s interesting to think about with different careers.</span> <span class="sentence" data-start="599.190" data-end="603.750" id="sentence-173">Like for example, where I grew up, farming was like a very respectable job.</span> <span class="sentence" data-start="603.750" data-end="605.830" id="sentence-174">Like they were earning an honest buck.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="171">어쩌면 그럴 수도 있고, 그렇지 않을 수도 있지만 우리가 자랑스럽게 생각하는 것 중 하나죠. 우리 부모의 세대가 항상 자랑스러워했던 것 같습니다.</span> <span class="tsentence" data-sentence="172">그래서 다른 직업을 가지고 생각해보는 것은 흥미롭습니다.</span> <span class="tsentence" data-sentence="173">예를 들어, 제가 자란 곳에서 농업은 매우 존경받는 직업이었습니다.</span> <span class="tsentence" data-sentence="174">마치 정직한 돈을 벌고 있는 것처럼.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="605.830" data-end="626.390" id="sentence-175">But then maybe some of those people might think that like a lawyer or so like there might be some professions that they wouldn&#x27;t consider as hardworking or respectable or maybe if they think they have to lie for a living to like defend criminals, like my grandpa would not have said that&#x27;s earning an honest buck.</span> <span class="sentence" data-start="626.390" data-end="627.190" id="sentence-176">That&#x27;s a good point.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="175">하지만 그 사람들 중 몇몇은 변호사 같은 직업이 있다고 생각할 수도 있습니다. 그들이 열심히 일하거나 존경받는 직업이라고 생각하지 않을 수도 있고, 아니면 범죄자들을 변호하기 위해 거짓말을 해야 한다고 생각한다면, 제 할아버지가 정직한 돈을 벌는다고 말하지 않았을 수도 있겠죠.</span> <span class="tsentence" data-sentence="176">그건 좋은 말이에요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="627.190" data-end="637.830" id="sentence-177">So I think this is kind of maybe used more around, I want to say blue collar jobs because I think that term is maybe used a little less now, but terms where you&#x27;re working with your hands a bit more.</span> <span class="sentence" data-start="637.830" data-end="638.630" id="sentence-178">Yeah, right.</span> <span class="sentence" data-start="638.630" data-end="645.750" id="sentence-179">That manual labor a little bit, those physical jobs definitely would always be considered to be earning an honest buck.</span> <span class="sentence" data-start="645.750" data-end="646.710" id="sentence-180">Yeah, for sure.</span> <span class="sentence" data-start="646.710" data-end="647.190" id="sentence-181">Interesting.</span> <span class="sentence" data-start="647.190" data-end="648.470" id="sentence-182">Okay, so there&#x27;s a lot there, guys.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="177">그래서 저는 이 용어는 좀 더 많이 사용되고 있다고 생각합니다. 블루칼라 작업이라고 하자면, 그 용어는 조금 덜 사용되고 있지만,</span> <span class="tsentence" data-sentence="178">네, 맞아요</span> <span class="tsentence" data-sentence="179">약간의 수동노동, 신체적인 직업은 항상 정직한 돈을 벌는 것으로 간주됩니다.</span> <span class="tsentence" data-sentence="180">그래, 확실히</span> <span class="tsentence" data-sentence="181">흥미롭습니다.</span> <span class="tsentence" data-sentence="182">좋아, 거기엔 많은 것들이 있어요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="648.470" data-end="652.550" id="sentence-183">You could go into a conversation with someone just about this topic, but we got to move on.</span> <span class="sentence" data-start="652.550" data-end="653.750" id="sentence-184">What&#x27;s another one?</span> <span class="sentence" data-start="653.750" data-end="658.070" id="sentence-185">All right, so the next one is make the big bucks means to earn a lot of money.</span> <span class="sentence" data-start="658.070" data-end="661.830" id="sentence-186">You might say she moved into software engineering because she wanted to make the big bucks.</span> <span class="sentence" data-start="661.830" data-end="663.830" id="sentence-187">That just means you want a higher salary.</span> <span class="sentence" data-start="663.830" data-end="667.750" id="sentence-188">Yeah, or my cousin just got promoted to a senior management position.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="183">이 주제에 대해 누군가와 대화를 할 수도 있지만, 우리는 더 나아가야 합니다.</span> <span class="tsentence" data-sentence="184">또 다른 건 뭐죠?</span> <span class="tsentence" data-sentence="185">그럼 다음은 큰 돈을 벌면 많은 돈을 벌게 된다는 겁니다.</span> <span class="tsentence" data-sentence="186">그녀가 소프트웨어 엔지니어링에 진출한 이유는 큰 돈을 벌고 싶어서라고 할 수 있습니다.</span> <span class="tsentence" data-sentence="187">더 높은 연봉을 원한다는 뜻이죠.</span> <span class="tsentence" data-sentence="188">네, 아니면 제 사촌이 경영진으로 승진했지</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="667.750" data-end="670.230" id="sentence-189">He&#x27;s finally making the big bucks.</span> <span class="sentence" data-start="670.230" data-end="672.070" id="sentence-190">And even this is okay.</span> <span class="sentence" data-start="672.070" data-end="673.030" id="sentence-191">It&#x27;s so nuanced.</span> <span class="sentence" data-start="673.030" data-end="675.750" id="sentence-192">Our instruction to our listeners avoid salary talk.</span> <span class="sentence" data-start="675.750" data-end="679.650" id="sentence-193">These would be okay, but it&#x27;s talking about salary.</span> <span class="sentence" data-start="679.650" data-end="682.130" id="sentence-194">Yeah, but we&#x27;re not sharing specific numbers.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="189">그는 마침내 큰 돈을 벌고 있습니다.</span> <span class="tsentence" data-sentence="190">이것도 괜찮아</span> <span class="tsentence" data-sentence="191">너무 뉘앙스한 것 같아</span> <span class="tsentence" data-sentence="192">우리의 청취자들에게는 임금에 대한 이야기를 피하도록 지시합니다.</span> <span class="tsentence" data-sentence="193">이건 괜찮을 거야, 하지만 급여가 문제야</span> <span class="tsentence" data-sentence="194">그래, 하지만 우리는 구체적인 숫자를 공유하지 않습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="682.130" data-end="690.690" id="sentence-195">We&#x27;re not asking anyone for specific numbers to sort of speak about it in general like this is fine in US business culture, US culture.</span> <span class="sentence" data-start="690.690" data-end="693.570" id="sentence-196">And I think the key piece is I&#x27;m not talking about my salary.</span> <span class="sentence" data-start="693.570" data-end="695.490" id="sentence-197">I&#x27;m not saying I became a software engineer.</span> <span class="sentence" data-start="695.490" data-end="696.850" id="sentence-198">Now I&#x27;m going to make the big bucks.</span> <span class="sentence" data-start="696.850" data-end="697.490" id="sentence-199">No, that&#x27;s true.</span> <span class="sentence" data-start="697.490" data-end="702.210" id="sentence-200">That would be strange because we don&#x27;t want to brag, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="195">우리는 어떤 사람에게도 특정 숫자를 요구하지 않습니다. 일반적으로 얘기하기 위해서요. 미국 비즈니스 문화, 미국 문화에서 괜찮은 것처럼요.</span> <span class="tsentence" data-sentence="196">그리고 핵심은 내가 내 급여에 대해 말하지 않는다는 것입니다.</span> <span class="tsentence" data-sentence="197">저는 소프트웨어 엔지니어가 됐다고 말하지 않습니다.</span> <span class="tsentence" data-sentence="198">이제 큰 돈을 벌게 될 거야</span> <span class="tsentence" data-sentence="199">아니, 그건 사실이야</span> <span class="tsentence" data-sentence="200">오만하고 싶지 않아서 이상해, 그렇죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="702.210" data-end="707.570" id="sentence-201">We try to avoid bragging about making a good living of the salary that we make.</span> <span class="sentence" data-start="707.570" data-end="709.410" id="sentence-202">So we probably wouldn&#x27;t say this about ourselves.</span> <span class="sentence" data-start="709.410" data-end="713.730" id="sentence-203">Yeah, so many nuances around talking about money and what&#x27;s culturally acceptable.</span> <span class="sentence" data-start="713.730" data-end="715.250" id="sentence-204">We could write a whole book on it, Aubrey.</span> <span class="sentence" data-start="716.370" data-end="721.480" id="sentence-205">All right, we&#x27;ll take a quick break and be right back.</span> <span class="sentence" data-start="721.480" data-end="722.440" id="sentence-206">Picture this.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="201">우리는 우리가 얻는 급여로 잘 먹고 사는 것에 대해 자랑하는 것을 피하려고 노력합니다.</span> <span class="tsentence" data-sentence="202">그래서 우리는 아마도 우리 자신에 대해 이렇게 말하지 않을 것입니다.</span> <span class="tsentence" data-sentence="203">예, 돈과 문화적으로 받아들일 수 있는 것에 대해 얘기하는 뉘앙스들이 너무 많습니다.</span> <span class="tsentence" data-sentence="204">우리는 그것에 대해 전체 책을 쓸 수 있습니다, 오브리.</span> <span class="tsentence" data-sentence="205">좋아, 잠깐 쉬고 곧 돌아올 거야</span> <span class="tsentence" data-sentence="206">상상해 보세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="723.000" data-end="725.400" id="sentence-207">You&#x27;re part of the conversation.</span> <span class="sentence" data-start="725.400" data-end="727.640" id="sentence-208">Someone jumps in with a fast comment.</span> <span class="sentence" data-start="727.640" data-end="732.200" id="sentence-209">Everyone reacts, but you&#x27;re left behind still processing the words.</span> <span class="sentence" data-start="732.200" data-end="734.760" id="sentence-210">It&#x27;s not that you don&#x27;t understand English.</span> <span class="sentence" data-start="734.760" data-end="738.280" id="sentence-211">It&#x27;s that real conversations don&#x27;t slow down for you.</span> <span class="sentence" data-start="738.280" data-end="742.200" id="sentence-212">Slang, speed, tone, it all stacks up fast.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="207">당신은 대화의 일부입니다.</span> <span class="tsentence" data-sentence="208">누군가는 빠른 댓글로 뛰어들어요.</span> <span class="tsentence" data-sentence="209">모든 사람이 반응하지만 당신은 여전히 단어를 처리하고 있습니다.</span> <span class="tsentence" data-sentence="210">당신이 영어를 이해하지 못하는 것은 아닙니다.</span> <span class="tsentence" data-sentence="211">진짜 대화가 느려지지 않는다는 겁니다.</span> <span class="tsentence" data-sentence="212">슬랭크, 속도, 음색은 모두 빠르게 쌓이게 됩니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="742.200" data-end="749.000" id="sentence-213">The good news, these are trainable skills if you know your English level and what to do to move up.</span> <span class="sentence" data-start="749.000" data-end="755.880" id="sentence-214">Start by taking our free two-minute fluency quiz to find out exactly what your level is now.</span> <span class="sentence" data-start="755.880" data-end="759.960" id="sentence-215">Go to alliersenglish.com slash fluency score.</span> <span class="sentence" data-start="759.960" data-end="767.080" id="sentence-216">That&#x27;s alliersenglish.com slash F-L-U-E-N-C-Y-S-C-O-R-E.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="213">좋은 소식은, 여러분이 영어를 잘 알고 있고, 앞으로 나아가기 위해 무엇을 해야 하는지 알 수 있는 훈련능력입니다.</span> <span class="tsentence" data-sentence="214">2분짜리 무료 유창성 퀴즈를 통해 시작해 지금 당신의 레벨이 정확히 무엇인지 알아내세요.</span> <span class="tsentence" data-sentence="215">alliersenglish.com에 가서 순수성 점수를 줄이세요.</span> <span class="tsentence" data-sentence="216">그건 alliersenglish.com Slash F-L-U-E-NC-Y-S-C-O-R-E입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="773.620" data-end="775.780" id="sentence-217">All right, Aubrey, one more?</span> <span class="sentence" data-start="775.780" data-end="776.180" id="sentence-218">What is it?</span> <span class="sentence" data-start="776.180" data-end="776.580" id="sentence-219">Two more.</span> <span class="sentence" data-start="777.220" data-end="782.580" id="sentence-220">This next one is make a quick buck, which means to make money quickly and often without much effort.</span> <span class="sentence" data-start="782.580" data-end="790.740" id="sentence-221">So farming is not making a quick buck, but maybe like winning the lottery, a lot of things that you could do where you&#x27;re selling something.</span> <span class="sentence" data-start="790.740" data-end="795.380" id="sentence-222">Maybe if you say some people try to make a quick buck by selling sneakers online.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="217">오브리, 한 번 더?</span> <span class="tsentence" data-sentence="218">무슨 일이야?</span> <span class="tsentence" data-sentence="219">두 개 더 있어</span> <span class="tsentence" data-sentence="220">다음은 빠른 돈을 벌기, 즉 많은 노력 없이 빠르고 자주 돈을 벌 수 있다는 뜻입니다.</span> <span class="tsentence" data-sentence="221">그래서 농업은 빠른 수익을 창출하는 것이 아니라, 복권에서 승리하는 것과 같이 무언가를 판매하는 곳에서 할 수 있는 많은 것들이 있습니다.</span> <span class="tsentence" data-sentence="222">만약 당신이 어떤 사람들이 온라인에서 운동화 판매를 통해 빨리 돈을 벌려고 한다면</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="795.380" data-end="796.260" id="sentence-223">Yeah, for sure.</span> <span class="sentence" data-start="796.260" data-end="798.260" id="sentence-224">My friend is always trying to make a quick buck.</span> <span class="sentence" data-start="798.900" data-end="806.820" id="sentence-225">My friend that was visiting the other day has three kids and she&#x27;s always on Facebook Marketplace selling stuff that her kids are growing out of.</span> <span class="sentence" data-start="806.820" data-end="809.460" id="sentence-226">That&#x27;s a good example, just making a quick buck.</span> <span class="sentence" data-start="810.980" data-end="813.300" id="sentence-227">Already my son&#x27;s growing out of his three-month-old stuff.</span> <span class="sentence" data-start="813.940" data-end="815.540" id="sentence-228">We&#x27;re going to probably start selling this stuff.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="223">그래, 확실히</span> <span class="tsentence" data-sentence="224">내 친구는 항상 빨리 돈을 벌려고 노력합니다.</span> <span class="tsentence" data-sentence="225">어느 날 방문한 제 친구가 세 명의 아이를 가지고 있고 그녀는 항상 페이스북 마켓플레이스에서 아이들이 자라나는 물건을 팔고 있습니다.</span> <span class="tsentence" data-sentence="226">좋은 예로, 빨리 돈을 벌면 됩니다.</span> <span class="tsentence" data-sentence="227">내 아들은 이미 3개월 된 물건으로 성장하고 있습니다.</span> <span class="tsentence" data-sentence="228">아마 이 물건들을 판매하기 시작할 겁니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="815.540" data-end="816.740" id="sentence-229">We&#x27;re just donating them.</span> <span class="sentence" data-start="818.020" data-end="819.300" id="sentence-230">But yeah, that&#x27;s a good example.</span> <span class="sentence" data-start="819.940" data-end="821.940" id="sentence-231">You can sell it and make a quick buck.</span> <span class="sentence" data-start="821.940" data-end="825.140" id="sentence-232">And then this last one is, that&#x27;s why they pay me the big bucks.</span> <span class="sentence" data-start="825.140" data-end="826.260" id="sentence-233">This is really fun.</span> <span class="sentence" data-start="826.260" data-end="827.540" id="sentence-234">This is meant to be funny.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="229">그냥 기증하는 거야</span> <span class="tsentence" data-sentence="230">하지만 예, 그건 좋은 예입니다.</span> <span class="tsentence" data-sentence="231">팔고 빨리 돈을 벌 수 있어.</span> <span class="tsentence" data-sentence="232">그리고 이 마지막은, 그들이 나에게 큰 돈을 지불하는 이유입니다.</span> <span class="tsentence" data-sentence="233">정말 재미있어요</span> <span class="tsentence" data-sentence="234">이건 재밌는 일이야</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="827.540" data-end="836.980" id="sentence-235">It&#x27;s a humorous expression when either you&#x27;re kind of showing off a skill or maybe you&#x27;ve solved a difficult problem implying that you did a good job.</span> <span class="sentence" data-start="836.980" data-end="839.140" id="sentence-236">It actually has nothing to do with getting paid.</span> <span class="sentence" data-start="839.140" data-end="841.700" id="sentence-237">You&#x27;re usually going to say this when you&#x27;re not getting paid.</span> <span class="sentence" data-start="841.700" data-end="845.060" id="sentence-238">You like fix something for free and be like, that&#x27;s why they pay me the big bucks.</span> <span class="sentence" data-start="845.060" data-end="846.500" id="sentence-239">You&#x27;re saying it could be funny.</span> <span class="sentence" data-start="846.500" data-end="846.840" id="sentence-240">Right.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="235">우스꽝스러운 표현입니다. 여러분이 어떤 기술을 보여주거나 어려운 문제를 해결했을 때 좋은 일을 해냈다는 것을 암시합니다.</span> <span class="tsentence" data-sentence="236">실제로는 돈을 받는 것과 아무런 관련이 없습니다.</span> <span class="tsentence" data-sentence="237">보통 돈을 받지 않을 때 이렇게 말할 거예요.</span> <span class="tsentence" data-sentence="238">당신이 무료로 무언가를 고쳐주고 싶어서, 그래서 큰 돈을 내죠.</span> <span class="tsentence" data-sentence="239">재미있을 수 있다고 말하는 거야</span> <span class="tsentence" data-sentence="240">네, 맞아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="846.840" data-end="847.860" id="sentence-241">Kind of sarcastic.</span> <span class="sentence" data-start="849.860" data-end="854.100" id="sentence-242">I hope this one comes up in our role play in just a minute because this really needs to be seen in context.</span> <span class="sentence" data-start="854.100" data-end="855.780" id="sentence-243">If not, we&#x27;ll do a follow-up episode another day.</span> <span class="sentence" data-start="855.780" data-end="857.220" id="sentence-244">It does come up in the role play.</span> <span class="sentence" data-start="857.220" data-end="857.620" id="sentence-245">Yes.</span> <span class="sentence" data-start="857.620" data-end="859.380" id="sentence-246">Yeah, so we&#x27;ll get into that.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="241">조롱한 말이지</span> <span class="tsentence" data-sentence="242">저는 이 작품이 몇 분 안에 우리의 역할 플레이에 등장하기를 바랍니다. 왜냐하면 이것은 실제로 맥락에서 볼 필요가 있기 때문입니다.</span> <span class="tsentence" data-sentence="243">그렇지 않으면 다른 날 후속 에피소드를 할 겁니다.</span> <span class="tsentence" data-sentence="244">그것은 역할 플레이에 등장합니다.</span> <span class="tsentence" data-sentence="245">- 그래요</span> <span class="tsentence" data-sentence="246">그래, 그럼 그것에 대해 얘기해 보죠.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="859.380" data-end="860.180" id="sentence-247">Here&#x27;s an example.</span> <span class="sentence" data-start="860.180" data-end="862.740" id="sentence-248">You might say, oh, I figured out how to fix my laptop.</span> <span class="sentence" data-start="862.740" data-end="864.260" id="sentence-249">That&#x27;s why they pay me the big bucks.</span> <span class="sentence" data-start="864.260" data-end="865.620" id="sentence-250">So this would be perfect for me.</span> <span class="sentence" data-start="865.620" data-end="866.900" id="sentence-251">I am not in IT.</span> <span class="sentence" data-start="866.900" data-end="868.740" id="sentence-252">I am not paid to fix laptops.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="247">여기 한 예가 있습니다.</span> <span class="tsentence" data-sentence="248">당신은 말할 수 있습니다, 오, 나는 내 노트북을 고치는 방법을 알아냈어요.</span> <span class="tsentence" data-sentence="249">그래서 큰 돈을 내죠.</span> <span class="tsentence" data-sentence="250">그래서 이것은 나에게 완벽해.</span> <span class="tsentence" data-sentence="251">저는 IT에 있지 않습니다.</span> <span class="tsentence" data-sentence="252">저는 노트북을 고치기 위해 돈을 받지 않습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="868.740" data-end="872.180" id="sentence-253">If I figured out how to fix that on my own, this would be a great joke.</span> <span class="sentence" data-start="872.180" data-end="874.180" id="sentence-254">Clearly no one&#x27;s paying me to do that.</span> <span class="sentence" data-start="874.260" data-end="875.380" id="sentence-255">For sure, for sure.</span> <span class="sentence" data-start="875.780" data-end="881.220" id="sentence-256">Or if you&#x27;re someone&#x27;s personal assistant, you could say flights are booked and the hotel is reserved.</span> <span class="sentence" data-start="881.220" data-end="883.460" id="sentence-257">That&#x27;s why they pay me the big bucks.</span> <span class="sentence" data-start="883.460" data-end="883.697" id="sentence-258">Right.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="253">내가 직접 해결하는 방법을 알아냈다면, 이것은 멋진 농담일 겁니다.</span> <span class="tsentence" data-sentence="254">분명히 아무도 그렇게 하기 위해 돈을 지불하지 않습니다.</span> <span class="tsentence" data-sentence="255">확실히, 확실히.</span> <span class="tsentence" data-sentence="256">아니면 당신이 누군가의 비서라면, 비행기가 예약되어 있고 호텔은 예약되어 있다고 말할 수 있습니다.</span> <span class="tsentence" data-sentence="257">그래서 큰 돈을 내죠.</span> <span class="tsentence" data-sentence="258">네, 맞아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="883.697" data-end="886.180" id="sentence-259">So it&#x27;s like you say it when you feel like you&#x27;re on top of it.</span> <span class="sentence" data-start="886.180" data-end="887.220" id="sentence-260">You&#x27;ve done something good.</span> <span class="sentence" data-start="887.220" data-end="891.380" id="sentence-261">You&#x27;ve added value or in Aubrey&#x27;s example, the sarcastic, right?</span> <span class="sentence" data-start="891.380" data-end="892.180" id="sentence-262">You did fix it.</span> <span class="sentence" data-start="893.060" data-end="893.780" id="sentence-263">But no one&#x27;s paying.</span> <span class="sentence" data-start="893.780" data-end="894.900" id="sentence-264">Well, and this is great too.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="259">마치 당신이 그 위에 있는 것처럼 느낄 때 말하는 것과 같습니다.</span> <span class="tsentence" data-sentence="260">넌 좋은 일을 해냈어</span> <span class="tsentence" data-sentence="261">아우브리의 예를 들어, 당신은 더한 가치를 가져왔어요.</span> <span class="tsentence" data-sentence="262">고쳤어</span> <span class="tsentence" data-sentence="263">하지만 아무도 지불하지 않습니다.</span> <span class="tsentence" data-sentence="264">이것도 멋지네요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="894.900" data-end="897.700" id="sentence-265">You are planning this trip.</span> <span class="sentence" data-start="897.700" data-end="899.300" id="sentence-266">No one&#x27;s paying you to do that, right?</span> <span class="sentence" data-start="899.300" data-end="900.740" id="sentence-267">You&#x27;ve booked the hotel.</span> <span class="sentence" data-start="900.740" data-end="904.740" id="sentence-268">You&#x27;ve got the flights and you&#x27;re like, that&#x27;s why they pay me the big bucks.</span> <span class="sentence" data-start="904.740" data-end="907.860" id="sentence-269">It&#x27;s just funny because no one&#x27;s paying you to plan your vacation.</span> <span class="sentence" data-start="907.860" data-end="908.900" id="sentence-270">Ah, yes.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="265">당신은 이 여행을 계획하고 있습니다.</span> <span class="tsentence" data-sentence="266">아무도 그렇게 하기 위해 돈을 지불하지 않죠?</span> <span class="tsentence" data-sentence="267">호텔을 예약했어</span> <span class="tsentence" data-sentence="268">항공편이 있어 그래서 큰 대가를 내리는 거야</span> <span class="tsentence" data-sentence="269">재밌는 건 아무도 휴가를 계획하기 위해 돈을 주지 않기 때문입니다.</span> <span class="tsentence" data-sentence="270">아, 그래.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="908.900" data-end="910.820" id="sentence-271">Kind of a complex phrase, actually.</span> <span class="sentence" data-start="910.820" data-end="912.260" id="sentence-272">Yeah, it&#x27;s kind of a fun one, right?</span> <span class="sentence" data-start="912.260" data-end="913.780" id="sentence-273">We&#x27;ll talk about that a little bit later.</span> <span class="sentence" data-start="913.780" data-end="918.980" id="sentence-274">So Aubrey, in this roleplay today, I am a mechanic who is looking to buy a car.</span> <span class="sentence" data-start="918.980" data-end="919.860" id="sentence-275">Okay, interesting.</span> <span class="sentence" data-start="920.580" data-end="921.780" id="sentence-276">Okay, I&#x27;ll start us out.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="271">사실 좀 복잡한 문장이죠.</span> <span class="tsentence" data-sentence="272">예, 재미있죠?</span> <span class="tsentence" data-sentence="273">나중에 얘기해볼게요.</span> <span class="tsentence" data-sentence="274">오브리, 오늘 이 롤플레이에서 저는 자동차를 사려고 하는 메커니스트입니다.</span> <span class="tsentence" data-sentence="275">좋아요, 흥미롭습니다.</span> <span class="tsentence" data-sentence="276">좋아요, 시작하겠습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="921.780" data-end="922.180" id="sentence-277">All right.</span> <span class="sentence" data-start="922.180" data-end="923.860" id="sentence-278">I heard you&#x27;re thinking about buying a new car.</span> <span class="sentence" data-start="923.860" data-end="924.820" id="sentence-279">Have you found one you like?</span> <span class="sentence" data-start="925.540" data-end="929.060" id="sentence-280">Yes, I&#x27;m looking at a brand new SUV, but it&#x27;s pretty expensive.</span> <span class="sentence" data-start="929.060" data-end="934.740" id="sentence-281">I&#x27;m wondering if I should buy a used one instead to get more bang for my buck.</span> <span class="sentence" data-start="934.740" data-end="936.020" id="sentence-282">Oh, that&#x27;s probably a smart move.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="277">- 알았어</span> <span class="tsentence" data-sentence="278">새 차를 사려고 생각한다고 들었어요.</span> <span class="tsentence" data-sentence="279">마음에 드는 걸 찾았나요?</span> <span class="tsentence" data-sentence="280">그래, 새 SUV를 보고 있지만 꽤 비싸죠.</span> <span class="tsentence" data-sentence="281">내가 돈으로 더 많은 돈을 벌기 위해 사용된 하나를 사야 할까?</span> <span class="tsentence" data-sentence="282">오, 그건 아마도 똑똑한 움직임일 겁니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="936.020" data-end="937.620" id="sentence-283">How much are you planning to spend?</span> <span class="sentence" data-start="937.620" data-end="938.980" id="sentence-284">Around 25K.</span> <span class="sentence" data-start="938.980" data-end="940.660" id="sentence-285">I&#x27;ve been saving for years.</span> <span class="sentence" data-start="940.660" data-end="944.180" id="sentence-286">I work long hours to earn an honest buck, so I don&#x27;t want to waste my money.</span> <span class="sentence" data-start="944.180" data-end="945.480" id="sentence-287">I totally understand.</span> <span class="sentence" data-start="945.480" data-end="949.640" id="sentence-288">My brother just got promoted at his tech company and now he&#x27;s starting to make the big bucks.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="283">얼마나 많은 돈을 쓸 계획이야?</span> <span class="tsentence" data-sentence="284">약 25만원 정도입니다.</span> <span class="tsentence" data-sentence="285">몇 년 동안 저축해 왔습니다.</span> <span class="tsentence" data-sentence="286">저는 정직한 돈을 벌기 위해 오랜 시간 일합니다. 그래서 돈을 낭비하고 싶지 않습니다.</span> <span class="tsentence" data-sentence="287">완전히 이해해요</span> <span class="tsentence" data-sentence="288">내 동생이 기술 회사에서 승진했고 지금은 큰 돈을 벌기 시작했습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="949.640" data-end="951.910" id="sentence-289">He bought a luxury car last month.</span> <span class="sentence" data-start="951.910" data-end="952.870" id="sentence-290">Oh, nice.</span> <span class="sentence" data-start="952.870" data-end="954.950" id="sentence-291">Maybe one day I&#x27;ll make that kind of money too.</span> <span class="sentence" data-start="954.950" data-end="960.070" id="sentence-292">Actually, I was thinking about buying a cheap car, fixing it up and reselling it to make a quick buck.</span> <span class="sentence" data-start="960.470" data-end="964.630" id="sentence-293">I just changed the oil in my car, so that&#x27;s why they pay me the big bucks.</span> <span class="sentence" data-start="964.630" data-end="965.510" id="sentence-294">Impressive.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="289">그는 지난달 고급 자동차를 샀습니다.</span> <span class="tsentence" data-sentence="290">오, 멋지네요.</span> <span class="tsentence" data-sentence="291">언젠가는 나도 그렇게 많은 돈을 벌게 될지도 모른다.</span> <span class="tsentence" data-sentence="292">사실, 나는 저렴한 차를 사고, 그것을 고쳐서 재판매해서 빨리 돈을 벌려고 생각했어요.</span> <span class="tsentence" data-sentence="293">차에 오일을 바꿨어요 그래서 큰 돈을 받죠</span> <span class="tsentence" data-sentence="294">인상적이네요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="967.830" data-end="970.230" id="sentence-295">No, I did not actually, but that&#x27;d be perfect.</span> <span class="sentence" data-start="971.830" data-end="976.950" id="sentence-296">If you do something, especially when it&#x27;s minor, you fill your gas tank with gas.</span> <span class="sentence" data-start="976.950" data-end="978.230" id="sentence-297">You change the oil.</span> <span class="sentence" data-start="978.230" data-end="979.750" id="sentence-298">For a lot of people, that would be not a big deal.</span> <span class="sentence" data-start="979.750" data-end="981.350" id="sentence-299">You&#x27;re not really getting paid.</span> <span class="sentence" data-start="981.350" data-end="981.910" id="sentence-300">That&#x27;s perfect.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="295">아니, 사실 몰랐지만 완벽해</span> <span class="tsentence" data-sentence="296">만약 당신이 뭔가를 한다면, 특히 작은 일이라면, 당신은 당신의 연료 탱크를 가솔린으로 채우게 됩니다.</span> <span class="tsentence" data-sentence="297">오일을 바꿨어</span> <span class="tsentence" data-sentence="298">많은 사람들에게는 큰 문제가 되지 않을 것입니다.</span> <span class="tsentence" data-sentence="299">정말 돈을 받지 못해요</span> <span class="tsentence" data-sentence="300">완벽하네</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="981.910" data-end="983.910" id="sentence-301">Be like, that&#x27;s why they pay me the big bucks.</span> <span class="sentence" data-start="983.910" data-end="985.190" id="sentence-302">Yes, for sure.</span> <span class="sentence" data-start="985.190" data-end="986.310" id="sentence-303">Good stuff there.</span> <span class="sentence" data-start="986.310" data-end="988.870" id="sentence-304">And I thought it was interesting how we&#x27;re talking.</span> <span class="sentence" data-start="989.830" data-end="991.030" id="sentence-305">Make the big bucks.</span> <span class="sentence" data-start="991.030" data-end="991.430" id="sentence-306">Let&#x27;s see.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="301">그래서 큰 돈을 내죠.</span> <span class="tsentence" data-sentence="302">네, 확실해</span> <span class="tsentence" data-sentence="303">좋은 물건이야</span> <span class="tsentence" data-sentence="304">그리고 우리가 어떻게 얘기하는지는 흥미롭다고 생각했습니다.</span> <span class="tsentence" data-sentence="305">큰 돈을 벌게</span> <span class="tsentence" data-sentence="306">그럼 보자.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="991.430" data-end="991.990" id="sentence-307">What is it?</span> <span class="sentence" data-start="991.990" data-end="993.590" id="sentence-308">Earn an honest buck here.</span> <span class="sentence" data-start="994.790" data-end="995.910" id="sentence-309">I&#x27;m a mechanic.</span> <span class="sentence" data-start="995.910" data-end="998.390" id="sentence-310">We talked about people who do work with their hands.</span> <span class="sentence" data-start="999.510" data-end="1001.110" id="sentence-311">Physical kind of labor.</span> <span class="sentence" data-start="1001.110" data-end="1009.830" id="sentence-312">We refer to that as earn an honest buck, but not so much with who became a lawyer or something or promoted in a tech company.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="307">무슨 일이야?</span> <span class="tsentence" data-sentence="308">여기서 정직한 돈을 벌게</span> <span class="tsentence" data-sentence="309">저는 기계가예요.</span> <span class="tsentence" data-sentence="310">우리는 손으로 일하는 사람들에 대해 이야기했습니다.</span> <span class="tsentence" data-sentence="311">육체적 노동입니다.</span> <span class="tsentence" data-sentence="312">우리는 그것을 정직한 돈을 벌기라고 말합니다. 하지만 누가 변호사가 되었는지 혹은 어떤 기술 회사에서 승진했는지에 대해서는 그다지 중요하지 않습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1011.110" data-end="1012.070" id="sentence-313">We probably wouldn&#x27;t say that.</span> <span class="sentence" data-start="1012.070" data-end="1015.190" id="sentence-314">We wouldn&#x27;t be like, oh yeah, he&#x27;s earning an honest buck now.</span> <span class="sentence" data-start="1015.190" data-end="1016.230" id="sentence-315">It&#x27;s such a good point.</span> <span class="sentence" data-start="1016.230" data-end="1017.670" id="sentence-316">It&#x27;s really interesting.</span> <span class="sentence" data-start="1017.750" data-end="1022.390" id="sentence-317">A lot of these jobs that have been around forever that either are highly skilled, right?</span> <span class="sentence" data-start="1022.390" data-end="1029.990" id="sentence-318">You&#x27;ve got the plumbers, IT, a lot of these jobs that are highly skilled but don&#x27;t always have as big of a salary.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="313">우리는 아마 그렇게 말하지 않을 것입니다.</span> <span class="tsentence" data-sentence="314">우린 이렇게 하지 않을거야, 예, 그는 지금 정직한 돈을 벌고 있어.</span> <span class="tsentence" data-sentence="315">정말 좋은 말이에요.</span> <span class="tsentence" data-sentence="316">정말 흥미롭죠.</span> <span class="tsentence" data-sentence="317">이런 직업들은 오래전부터 존재해 왔고, 그 중 하나는 매우 숙련된 직업입니다.</span> <span class="tsentence" data-sentence="318">인프라, IT, 그리고 많은 직업들이 있습니다. 그들은 매우 숙련되어 있지만 항상 급여가 크지는 않습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1030.870" data-end="1034.070" id="sentence-319">It&#x27;s like respectable that someone would do that sometimes.</span> <span class="sentence" data-start="1034.710" data-end="1036.630" id="sentence-320">And so I think that&#x27;s often why we say that.</span> <span class="sentence" data-start="1036.630" data-end="1040.150" id="sentence-321">We&#x27;ll call it earning an honest buck because they&#x27;re not necessarily doing it for the paycheck.</span> <span class="sentence" data-start="1040.150" data-end="1046.150" id="sentence-322">They&#x27;re either doing it for a love of the job or they&#x27;re willing to do this skill because it&#x27;s needed.</span> <span class="sentence" data-start="1046.150" data-end="1047.350" id="sentence-323">Yeah, super interesting.</span> <span class="sentence" data-start="1047.910" data-end="1049.590" id="sentence-324">Let&#x27;s go through a couple of things we said.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="319">누군가는 가끔 그렇게 하는 것은 존경스러운 일이죠.</span> <span class="tsentence" data-sentence="320">그래서 우리가 흔히 그렇게 말하는 이유라고 생각합니다.</span> <span class="tsentence" data-sentence="321">우리는 그것을 정직한 돈을 벌기라고 부릅니다. 왜냐하면 그들은 반드시 돈을 위해 그렇게 하지 않기 때문입니다.</span> <span class="tsentence" data-sentence="322">그들은 직장을 사랑하기 위해 그것을 하고 있습니다. 아니면 그들이 이 기술을 할 준비가 되어 있습니다. 왜냐하면 그것이 필요하기 때문입니다.</span> <span class="tsentence" data-sentence="323">예, 매우 흥미롭습니다.</span> <span class="tsentence" data-sentence="324">우리가 말한 몇 가지를 다시 살펴보겠습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1050.070" data-end="1058.310" id="sentence-325">You said, I said, wondering if I should buy a used one instead of a new one to get more bang for my buck just means getting a better value.</span> <span class="sentence" data-start="1058.310" data-end="1061.030" id="sentence-326">How can I get a better value, more for my money?</span> <span class="sentence" data-start="1061.030" data-end="1061.590" id="sentence-327">Exactly.</span> <span class="sentence" data-start="1061.590" data-end="1065.430" id="sentence-328">You might be able to get the same computer for a lot less money used.</span> <span class="sentence" data-start="1065.430" data-end="1066.230" id="sentence-329">That would be perfect.</span> <span class="sentence" data-start="1066.230" data-end="1068.470" id="sentence-330">You&#x27;re like, oh, I&#x27;m going to get more bang for my buck.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="325">당신이 말했죠, 내가 말했죠. 더 많은 돈을 벌기 위해 새로운 대신 사용된 하나를 사야 할지 궁금해하는 것은 더 좋은 가치를 얻는다는 뜻입니다.</span> <span class="tsentence" data-sentence="326">내 돈보다 더 좋은 가치를 어떻게 얻을 수 있을까요?</span> <span class="tsentence" data-sentence="327">- 맞아요</span> <span class="tsentence" data-sentence="328">더 적은 비용으로 같은 컴퓨터를 구입할 수 있을지도 모릅니다.</span> <span class="tsentence" data-sentence="329">그건 완벽하네</span> <span class="tsentence" data-sentence="330">당신은, 오, 내 돈 때문에 더 많은 뱅을 얻을거야.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1068.470" data-end="1073.590" id="sentence-331">And then you said I work long hours to earn an honest buck so I don&#x27;t want to waste my money, right?</span> <span class="sentence" data-start="1073.590" data-end="1077.110" id="sentence-332">So this is perfect or as a mechanic, that would be an ideal phrase.</span> <span class="sentence" data-start="1077.110" data-end="1083.110" id="sentence-333">And then we&#x27;re talking about my brother who just got promoted at a tech company and now he&#x27;s starting to make the big bucks.</span> <span class="sentence" data-start="1083.110" data-end="1084.310" id="sentence-334">And again, we said it&#x27;s okay.</span> <span class="sentence" data-start="1085.190" data-end="1087.830" id="sentence-335">You&#x27;re not pointing to a specific salary.</span> <span class="sentence" data-start="1087.830" data-end="1091.810" id="sentence-336">It&#x27;s much more, it&#x27;s much less literal.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="331">그리고 당신은 내 돈을 낭비하고 싶지 않기 위해 정직한 돈을 벌기 위해 오랜 시간 일한다고 말했죠, 그렇죠?</span> <span class="tsentence" data-sentence="332">그래서 이것은 완벽합니다. 또는 기계로서, 그것은 이상적인 문구가 될 것입니다.</span> <span class="tsentence" data-sentence="333">그리고 우리는 제 동생에 대해 이야기하고 있습니다. 그는 방금 기술 회사에서 승진했고 지금은 큰 돈을 벌기 시작했습니다.</span> <span class="tsentence" data-sentence="334">다시 말해서 괜찮다고 했어요.</span> <span class="tsentence" data-sentence="335">당신은 특정 연봉을 가리키지 않습니다.</span> <span class="tsentence" data-sentence="336">그것은 훨씬 더, 훨씬 덜 말 그대로입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1091.810" data-end="1092.930" id="sentence-337">It&#x27;s so much more general.</span> <span class="sentence" data-start="1092.930" data-end="1093.570" id="sentence-338">Yeah, exactly.</span> <span class="sentence" data-start="1093.570" data-end="1095.250" id="sentence-339">It just kind of means like he&#x27;s doing well now.</span> <span class="sentence" data-start="1095.250" data-end="1100.530" id="sentence-340">I&#x27;m proud of him that he got this promotion but it is interesting how we would not say this about ourselves.</span> <span class="sentence" data-start="1100.530" data-end="1104.210" id="sentence-341">He would, this brother would not say, I just got it promoted now I&#x27;m making the big bucks.</span> <span class="sentence" data-start="1104.210" data-end="1107.570" id="sentence-342">That would be really bragging and strange.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="337">훨씬 더 일반적입니다.</span> <span class="tsentence" data-sentence="338">그래, 정확히요</span> <span class="tsentence" data-sentence="339">그냥 그가 지금 잘하고 있다는 뜻이죠.</span> <span class="tsentence" data-sentence="340">저는 그가 이 승진을 받았다는 것에 자랑스럽지만 우리 자신에 대해 이렇게 말하지 않는 것은 흥미롭습니다.</span> <span class="tsentence" data-sentence="341">그는 그랬을 겁니다. 이 형제는 이렇게 말하지 않을 겁니다. 제가 급제한 지 얼마 되지 않았죠. 지금은 큰 돈을 벌고 있어요.</span> <span class="tsentence" data-sentence="342">그건 정말 자부심이 많고 이상한 일이죠.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1108.610" data-end="1109.170" id="sentence-343">Okay.</span> <span class="sentence" data-start="1110.210" data-end="1111.570" id="sentence-344">What else do we say here?</span> <span class="sentence" data-start="1111.570" data-end="1117.490" id="sentence-345">And then you said I am thinking about reselling my car to make a quick buck, right?</span> <span class="sentence" data-start="1117.490" data-end="1120.050" id="sentence-346">You could sell it quickly to have some money.</span> <span class="sentence" data-start="1120.770" data-end="1123.090" id="sentence-347">And then I said I changed the oil in my car.</span> <span class="sentence" data-start="1123.090" data-end="1128.450" id="sentence-348">That&#x27;s why they pay me the big bucks, which is funny because of course no one paid me to change the oil in my own car.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="343">- 알았어</span> <span class="tsentence" data-sentence="344">여기서 또 뭘 말해야 할까요?</span> <span class="tsentence" data-sentence="345">그리고 당신은 내가 빨리 돈을 벌기 위해 차를 재판매하는 것을 생각하고 있다고 말했죠, 그렇죠?</span> <span class="tsentence" data-sentence="346">돈을 벌기 위해 빨리 팔을 수 있어요.</span> <span class="tsentence" data-sentence="347">그리고 차에서 기름을 바꿨다고 말했죠.</span> <span class="tsentence" data-sentence="348">그래서 그들은 나에게 큰 돈을 지불합니다. 재밌는 것은 물론 아무도 내 차에서 기름을 교체하기 위해 돈을 지불하지 않았기 때문입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1128.450" data-end="1133.650" id="sentence-349">No one paid you and you&#x27;re playing around with sarcasm here a little bit too, right?</span> <span class="sentence" data-start="1133.650" data-end="1137.650" id="sentence-350">Because you&#x27;re kind of saying, I didn&#x27;t know I would know how to change the oil in my car.</span> <span class="sentence" data-start="1138.450" data-end="1140.050" id="sentence-351">A mechanic wouldn&#x27;t say that.</span> <span class="sentence" data-start="1140.050" data-end="1141.650" id="sentence-352">I just changed my customer&#x27;s oil.</span> <span class="sentence" data-start="1141.650" data-end="1142.850" id="sentence-353">That&#x27;s why they pay me the big buck.</span> <span class="sentence" data-start="1142.850" data-end="1143.970" id="sentence-354">Not really, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="349">아무도 당신에게 돈을 주지 않았고, 당신은 여기서 조롱을 하고 있지요?</span> <span class="tsentence" data-sentence="350">차에 기름이 어떻게 바뀌는지 몰랐어요.</span> <span class="tsentence" data-sentence="351">기계가 그렇게 말하지 않을 거야</span> <span class="tsentence" data-sentence="352">제 고객의 오일을 바꿨어요</span> <span class="tsentence" data-sentence="353">그래서 큰 돈을 내죠.</span> <span class="tsentence" data-sentence="354">정말 아니죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1144.610" data-end="1145.170" id="sentence-355">Right.</span> <span class="sentence" data-start="1145.170" data-end="1146.130" id="sentence-356">Yeah, interesting.</span> <span class="sentence" data-start="1146.130" data-end="1153.730" id="sentence-357">So when I wrote this, I was thinking of like, you&#x27;re the mechanic, you&#x27;re looking to buy a car and I don&#x27;t know what my job is.</span> <span class="sentence" data-start="1153.730" data-end="1154.930" id="sentence-358">Maybe I&#x27;m a teacher, right?</span> <span class="sentence" data-start="1154.930" data-end="1158.130" id="sentence-359">So then it might be a big deal for me to change the oil in my car.</span> <span class="sentence" data-start="1158.770" data-end="1160.610" id="sentence-360">I&#x27;m so impressed with myself.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="355">네, 맞아요</span> <span class="tsentence" data-sentence="356">그래, 흥미롭다</span> <span class="tsentence" data-sentence="357">그래서 제가 이 글을 쓸 때, 당신은 기계자이고 차를 사려고 하고 있는데 제 직업은 뭔지 모르겠어요.</span> <span class="tsentence" data-sentence="358">어쩌면 저는 교사일지도 모르죠?</span> <span class="tsentence" data-sentence="359">그럼 차에서 기름을 교체하는 게 큰 문제일 수도 있습니다.</span> <span class="tsentence" data-sentence="360">내가 너무 인상적이네요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1160.610" data-end="1161.250" id="sentence-361">Exactly.</span> <span class="sentence" data-start="1161.250" data-end="1162.450" id="sentence-362">And so that&#x27;s why you&#x27;re so right.</span> <span class="sentence" data-start="1162.450" data-end="1164.130" id="sentence-363">It would be weird if the mechanic said that.</span> <span class="sentence" data-start="1164.690" data-end="1164.930" id="sentence-364">Yeah.</span> <span class="sentence" data-start="1164.930" data-end="1165.810" id="sentence-365">Probably, right?</span> <span class="sentence" data-start="1165.810" data-end="1167.170" id="sentence-366">Because it&#x27;s not so literal.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="361">- 맞아요</span> <span class="tsentence" data-sentence="362">그래서 당신이 그렇게 옳았어요.</span> <span class="tsentence" data-sentence="363">기계가 그렇게 말하면 이상해지겠죠.</span> <span class="tsentence" data-sentence="364">- 그래요</span> <span class="tsentence" data-sentence="365">아마 그렇죠?</span> <span class="tsentence" data-sentence="366">왜냐하면 그것은 말 그대로가 아니기 때문입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1168.130" data-end="1170.530" id="sentence-367">They at least would be saying it literally, right?</span> <span class="sentence" data-start="1170.530" data-end="1171.330" id="sentence-368">It wouldn&#x27;t be funny.</span> <span class="sentence" data-start="1171.330" data-end="1175.330" id="sentence-369">It wouldn&#x27;t be sarcastic if you&#x27;re a mechanic and you get paid to do that all day long.</span> <span class="sentence" data-start="1175.330" data-end="1175.730" id="sentence-370">Yeah.</span> <span class="sentence" data-start="1175.730" data-end="1179.090" id="sentence-371">I think there is a path where a mechanic could say it, but wow.</span> <span class="sentence" data-start="1179.090" data-end="1179.650" id="sentence-372">Okay.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="367">적어도 말 그대로 말하는 거겠죠?</span> <span class="tsentence" data-sentence="368">재밌지 않을 거야</span> <span class="tsentence" data-sentence="369">메커니스트라면 하루 종일 돈을 받으면 조롱이 되지 않을 겁니다.</span> <span class="tsentence" data-sentence="370">- 그래요</span> <span class="tsentence" data-sentence="371">메카닉이 말할 수 있는 길이 있겠지만</span> <span class="tsentence" data-sentence="372">- 알았어</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1179.650" data-end="1181.810" id="sentence-373">We&#x27;re getting into some pretty advanced stuff here, Aubrey.</span> <span class="sentence" data-start="1181.810" data-end="1182.450" id="sentence-374">This is interesting.</span> <span class="sentence" data-start="1182.450" data-end="1184.050" id="sentence-375">But what&#x27;s our takeaway for connection?</span> <span class="sentence" data-start="1184.050" data-end="1185.970" id="sentence-376">Why does this matter for connection?</span> <span class="sentence" data-start="1185.970" data-end="1192.770" id="sentence-377">Yeah, it&#x27;s really interesting how we do use money so much in English, bucks, dollars.</span> <span class="sentence" data-start="1192.770" data-end="1198.450" id="sentence-378">And it is important to note that for all of these phrases, idioms really need to be used word for word.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="373">우리는 꽤 진보된 일에 들어갑니다, 오브리</span> <span class="tsentence" data-sentence="374">이건 흥미롭습니다.</span> <span class="tsentence" data-sentence="375">하지만 연결에 대한 우리의 교훈은 무엇일까요?</span> <span class="tsentence" data-sentence="376">연결이 왜 중요한가?</span> <span class="tsentence" data-sentence="377">예, 정말 흥미롭게도 우리가 어떻게 영어로 돈을 많이 쓰는지, 돈, 달러입니다.</span> <span class="tsentence" data-sentence="378">그리고 이 모든 문장들을 위해 어휘가 단어에 단어로 사용되어야 한다는 점도 주목할 필요가 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1198.450" data-end="1202.850" id="sentence-379">We would not say more bang for your dollars, earn an honest dollar, make the big dollars.</span> <span class="sentence" data-start="1202.850" data-end="1204.530" id="sentence-380">All of these have to be bucks.</span> <span class="sentence" data-start="1204.530" data-end="1205.970" id="sentence-381">Like it&#x27;s word for word.</span> <span class="sentence" data-start="1205.970" data-end="1206.770" id="sentence-382">This is a chunk.</span> <span class="sentence" data-start="1206.770" data-end="1210.290" id="sentence-383">This is an idiom where you need to use this specific word.</span> <span class="sentence" data-start="1210.290" data-end="1219.010" id="sentence-384">And they&#x27;re also useful when it comes to talking about these aren&#x27;t, yes, it&#x27;s about money, but we&#x27;re not actually talking about someone&#x27;s salary.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="379">우리는 더 많은 돈을 벌고 정직한 달러를 벌고 큰 돈을 벌라고 말하지 않을 것입니다.</span> <span class="tsentence" data-sentence="380">이 모든 것은 돈일 겁니다.</span> <span class="tsentence" data-sentence="381">말 그대로요.</span> <span class="tsentence" data-sentence="382">이건 덩어리야</span> <span class="tsentence" data-sentence="383">이것은 특정 단어를 사용해야 하는 어휘입니다.</span> <span class="tsentence" data-sentence="384">그리고 이것들에 대해 이야기 할 때도 유용합니다. 이것은 돈에 관한 것이 아닙니다. 하지만 우리는 실제로 누군가의 급여에 대해 이야기하고 있지 않습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1219.010" data-end="1220.850" id="sentence-385">We&#x27;re sort of speaking about it more generally.</span> <span class="sentence" data-start="1221.330" data-end="1222.210" id="sentence-386">Oh, for sure.</span> <span class="sentence" data-start="1222.210" data-end="1224.610" id="sentence-387">For me, connection is understanding a culture, right?</span> <span class="sentence" data-start="1224.610" data-end="1226.290" id="sentence-388">These idioms live within this culture.</span> <span class="sentence" data-start="1226.290" data-end="1231.330" id="sentence-389">They might exist in our listeners cultures and languages too, but they&#x27;re tied to history.</span> <span class="sentence" data-start="1231.330" data-end="1234.130" id="sentence-390">They&#x27;re tied to what people think about money.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="385">우리는 좀 더 일반적으로 그것에 대해 이야기하고 있습니다.</span> <span class="tsentence" data-sentence="386">오, 확실히.</span> <span class="tsentence" data-sentence="387">제게는 연결은 문화를 이해하는 것입니다.</span> <span class="tsentence" data-sentence="388">이러한 어휘들은 이 문화 안에서 살아가고 있습니다.</span> <span class="tsentence" data-sentence="389">우리의 청취자의 문화와 언어에도 존재할 수도 있지만, 역사와 연결되어 있습니다.</span> <span class="tsentence" data-sentence="390">그들은 사람들이 돈에 대해 어떻게 생각하는지에 연결되어 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1235.650" data-end="1240.530" id="sentence-391">So understanding culture, language, it all comes together for connection, Aubrey.</span> <span class="sentence" data-start="1240.530" data-end="1241.410" id="sentence-392">Super important.</span> <span class="sentence" data-start="1241.410" data-end="1244.690" id="sentence-393">Yeah, all these interesting assumptions about who makes an honest buck.</span> <span class="sentence" data-start="1245.730" data-end="1248.770" id="sentence-394">Yeah, that&#x27;s a really interesting nuance of our culture.</span> <span class="sentence" data-start="1248.770" data-end="1249.410" id="sentence-395">Oh my gosh.</span> <span class="sentence" data-start="1249.410" data-end="1250.130" id="sentence-396">Really good stuff.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="391">그래서 문화와 언어를 이해하는 것은 모두 연결을 이루기 위해서죠.</span> <span class="tsentence" data-sentence="392">아주 중요해요</span> <span class="tsentence" data-sentence="393">그래, 누가 정직한 돈을 벌는지에 대한 흥미로운 가정이 많아요.</span> <span class="tsentence" data-sentence="394">네, 우리 문화의 흥미로운 뉘앙스입니다.</span> <span class="tsentence" data-sentence="395">오, 신여.</span> <span class="tsentence" data-sentence="396">정말 좋은 물건이야</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1250.130" data-end="1256.690" id="sentence-397">Guys, if you love our show and the topics that we get into over here, then hit the follow button right here in All Ear&#x27;s English.</span> <span class="sentence" data-start="1256.690" data-end="1261.090" id="sentence-398">Or if you&#x27;re watching this on YouTube, hit subscribe right now to see our next episode.</span> <span class="sentence" data-start="1261.090" data-end="1261.410" id="sentence-399">All right.</span> <span class="sentence" data-start="1261.410" data-end="1262.130" id="sentence-400">Yes.</span> <span class="sentence" data-start="1262.130" data-end="1262.530" id="sentence-401">Awesome.</span> <span class="sentence" data-start="1262.530" data-end="1263.810" id="sentence-402">Don&#x27;t miss a part two.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="397">여러분, 만약 여러분이 우리의 프로그램과 우리가 다루고 있는 주제들을 좋아한다면, 모든 귀의 영어로 다음 버튼을 누르세요.</span> <span class="tsentence" data-sentence="398">또는 유튜브에서 이걸 보고 있다면 바로 가입을 클릭해서 다음 에피소드를 볼 수 있습니다.</span> <span class="tsentence" data-sentence="399">- 알았어</span> <span class="tsentence" data-sentence="400">- 그래요</span> <span class="tsentence" data-sentence="401">정말 멋지네요</span> <span class="tsentence" data-sentence="402">두 번째 부분을 놓치지 마세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1263.810" data-end="1265.090" id="sentence-403">Be sure to hit follow.</span> <span class="sentence" data-start="1265.090" data-end="1267.890" id="sentence-404">That&#x27;ll be all freezes with dollars.</span> <span class="sentence" data-start="1267.890" data-end="1270.530" id="sentence-405">And will that part two episode be here on All Ear&#x27;s English?</span> <span class="sentence" data-start="1270.530" data-end="1272.370" id="sentence-406">Yes, right here on All Ear&#x27;s English.</span> <span class="sentence" data-start="1272.370" data-end="1272.770" id="sentence-407">All right.</span> <span class="sentence" data-start="1272.770" data-end="1273.570" id="sentence-408">See you soon, Aubrey.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="403">다음을 누르세요.</span> <span class="tsentence" data-sentence="404">돈으로 얼어붙게 될 거야</span> <span class="tsentence" data-sentence="405">그리고 이 2부 에피소드는 올 오어의 영어 방송에 올까요?</span> <span class="tsentence" data-sentence="406">네, 여기 올 이어 영어에서요.</span> <span class="tsentence" data-sentence="407">- 알았어</span> <span class="tsentence" data-sentence="408">곧 보자, 오브리</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1273.570" data-end="1273.970" id="sentence-409">Take care.</span> <span class="sentence" data-start="1273.970" data-end="1274.370" id="sentence-410">Awesome.</span> <span class="sentence" data-start="1274.370" data-end="1275.170" id="sentence-411">See you next time.</span> <span class="sentence" data-start="1275.170" data-end="1275.410" id="sentence-412">Bye.</span> <span class="sentence" data-start="1275.410" data-end="1280.280" id="sentence-413">Bye.</span> <span class="sentence" data-start="1280.280" data-end="1283.080" id="sentence-414">Thanks for listening to All Ear&#x27;s English.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="409">조심해</span> <span class="tsentence" data-sentence="410">정말 멋지네요</span> <span class="tsentence" data-sentence="411">다음번에 보자</span> <span class="tsentence" data-sentence="412">안녕하세요</span> <span class="tsentence" data-sentence="413">안녕하세요</span> <span class="tsentence" data-sentence="414">오일 귀의 영어를 들어주셔서 감사합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1283.080" data-end="1285.400" id="sentence-415">Would you like to know your English level?</span> <span class="sentence" data-start="1285.400" data-end="1286.840" id="sentence-416">Take our two-minute quiz.</span> <span class="sentence" data-start="1286.840" data-end="1291.560" id="sentence-417">Go to allearsenglish.com forward slash fluency score.</span> <span class="sentence" data-start="1291.560" data-end="1299.480" id="sentence-418">And if you believe in connection, not perfection, then hit subscribe now to make sure you don&#x27;t miss anything.</span> <span class="sentence" data-start="1299.480" data-end="1300.840" id="sentence-419">See you next time.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="415">영어 수준을 알고 싶으세요?</span> <span class="tsentence" data-sentence="416">2분짜리 퀴즈를 해보세요.</span> <span class="tsentence" data-sentence="417">allearsenglish.com로 이동하세요.</span> <span class="tsentence" data-sentence="418">그리고 완벽한 것이 아니라 연결성을 믿는다면, 아무것도 놓치지 않도록 지금 가입을 클릭하세요.</span> <span class="tsentence" data-sentence="419">다음번에 보자</span></div></div>
+        </div>
+
+        <div class="footer">
+            本集英文原文出自 <a href="https://www.allearsenglish.com/fluencyscore" target="_blank" rel="noopener">allearsenglish.com</a>（2026-12-17），各语种译文由机器生成，仅供学习参考。
+        </div>
+    </div>
+
+    <div class="lang-fab" id="langFab"><div class="lang-fab-menu" id="langFabMenu"><button class="lang-fab-item active" data-lang="ko" data-flag="🇰🇷"><span class="f">🇰🇷</span><span class="n">한국어</span></button></div><button class="lang-fab-btn" id="langFabBtn" aria-label="切换语言">🇰🇷</button></div>
+
+    <script>
+        const audio = document.getElementById('audio');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const speedSelect = document.getElementById('speedSelect');
+        const progressEl = document.getElementById('progress');
+        const sentences = document.querySelectorAll('.sentence');
+
+        let currentLang = 'ko';
+        let activeSentenceIndex = -1;
+        let activeParagraph = null;  // 当前亮起的段落，只在段落切换时才滚动页面
+
+        // 格式化时间
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // 更新进度显示
+        function updateProgress() {
+            progressEl.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration || 0)}`;
+        }
+
+        // 预缓存句子时间轴
+        const sentenceTimes = Array.from(sentences, s => ({
+            start: parseFloat(s.dataset.start),
+            end: parseFloat(s.dataset.end),
+        }));
+
+        // 句间空隙超过这个秒数视为广告/无文本片段（实测一集里最长有 30 多秒）
+        const LONG_GAP = 8;
+        let gapMode = false;
+
+        // 高亮当前句子：一旦某句开始就保持高亮，直到下一句开始（不因停顿/时间空隙闪失）
+        function highlightSentence(time) {
+            let newIndex = -1;
+            for (let i = 0; i < sentenceTimes.length; i++) {
+                if (time >= sentenceTimes[i].start) {
+                    newIndex = i;
+                } else {
+                    break;
+                }
+            }
+
+            // 驻留策略只适用于短停顿；长空隙里继续亮着旧句会让读者以为进度坏了，
+            // 此时改亮「下一句所在段落」并标出提示条。必须当前句已读完（再给 1.5s
+            // 余量，句子 end 是按字数估算的）且下一句还远着，才算空隙；否则一句长句
+            // 会被当成空隙，读到哪里就提前报错。
+            const cur = newIndex >= 0 ? sentenceTimes[newIndex] : null;
+            const nxt = newIndex + 1 < sentenceTimes.length ? sentenceTimes[newIndex + 1] : null;
+            const inGap = !!(nxt && (!cur || time > cur.end + 1.5) && nxt.start - time > LONG_GAP);
+
+            // 当前句未变化且空隙状态也没变则什么都不做，保证高亮稳定不闪烁
+            if (newIndex === activeSentenceIndex && inGap === gapMode) return;
+
+            activeSentenceIndex = newIndex;
+            gapMode = inGap;
+
+            sentences.forEach((sent, index) => {
+                sent.classList.toggle('active', index === newIndex && !inGap);
+                sent.classList.toggle('played', index < newIndex || (inGap && index === newIndex));
+            });
+
+            // 译文里正在读的那句同步高亮（与英文句同一 data-sentence）
+            document.querySelectorAll('.tsentence').forEach(t => {
+                const idx = parseInt(t.dataset.sentence, 10);
+                t.classList.toggle('active', idx === newIndex && !inGap);
+                t.classList.toggle('played', idx < newIndex || (inGap && idx === newIndex));
+            });
+
+            // 当前句所在段落整体亮起来（不用 :has()，兼容旧内核）
+            document.querySelectorAll('.paragraph').forEach(p => {
+                p.classList.remove('active');
+                p.classList.remove('gap-next');
+            });
+
+            // 空隙里提前看「要继续的那一句」，正常播放时看当前句
+            const focusIndex = inGap ? newIndex + 1 : newIndex;
+            if (focusIndex !== -1 && sentences[focusIndex]) {
+                const focusSent = sentences[focusIndex];
+                const para = focusSent.closest('.paragraph');
+                if (para) {
+                    if (inGap) para.classList.add('gap-next');
+                    else para.classList.add('active');
+
+                    // 仅在段落切换时滚动，段内句子切换不动页面偏移，避免闪烁
+                    if (para !== activeParagraph) {
+                        focusSent.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        activeParagraph = para;
+                    }
+                }
+            } else {
+                activeParagraph = null;
+            }
+
+            // 翻译不再逐句切换显示，整段可见性由语言标签控制
+        }
+
+        // 播放/暂停
+        playPauseBtn.addEventListener('click', () => {
+            if (audio.paused) {
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            } else {
+                audio.pause();
+                playPauseBtn.textContent = 'Play';
+            }
+        });
+
+        // 速度控制
+        speedSelect.addEventListener('change', () => {
+            audio.playbackRate = parseFloat(speedSelect.value);
+        });
+
+        // 音频时间更新
+        audio.addEventListener('timeupdate', () => {
+            updateProgress();
+            highlightSentence(audio.currentTime);
+        });
+
+        // 音频结束：保留最后一句的高亮，不清除
+        audio.addEventListener('ended', () => {
+            playPauseBtn.textContent = 'Play';
+        });
+
+        // 点击句子跳转
+        sentences.forEach((sent, index) => {
+            sent.addEventListener('click', () => {
+                const start = parseFloat(sent.dataset.start);
+                audio.currentTime = start;
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            });
+        });
+
+        // 语言悬浮按钮：点开列出全部语种，选中后收起；按钮可拖动，fixed 不随页面滚动
+        const langFab = document.getElementById('langFab');
+        if (langFab) {
+            const fabBtn = document.getElementById('langFabBtn');
+            const fabMenu = document.getElementById('langFabMenu');
+            const fabItems = Array.from(fabMenu.querySelectorAll('.lang-fab-item'));
+            const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+            // 初始定位到右下角
+            const pad = 16;
+            langFab.style.left = (window.innerWidth - fabBtn.offsetWidth - pad) + 'px';
+            langFab.style.top = (window.innerHeight - fabBtn.offsetHeight - pad) + 'px';
+
+            const openMenu = (open) => {
+                langFab.classList.toggle('open', open);
+                if (!open) return;
+                // 按四周可用空间决定菜单朝哪边展开，避免被屏幕边缘裁掉
+                const r = langFab.getBoundingClientRect();
+                const above = r.top > 280;
+                fabMenu.style.bottom = above ? '62px' : 'auto';
+                fabMenu.style.top = above ? 'auto' : (fabBtn.offsetHeight + 10) + 'px';
+                const leftAlign = (window.innerWidth - r.right) < 170;
+                fabMenu.style.right = leftAlign ? 'auto' : '0';
+                fabMenu.style.left = leftAlign ? '0' : 'auto';
+            };
+
+            const setLang = (lang, flag) => {
+                currentLang = lang;
+                fabItems.forEach(i => i.classList.toggle('active', i.dataset.lang === lang));
+                fabBtn.textContent = flag;
+                updateLanguageVisibility();
+            };
+
+            fabItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    setLang(item.dataset.lang, item.dataset.flag);
+                    openMenu(false);
+                });
+            });
+
+            // 拖动 vs 点击：用位移阈值区分，超过 5px 视为拖动，否则当点击展开/收起
+            let drag = null;
+            fabBtn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                const r = langFab.getBoundingClientRect();
+                drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false };
+                fabBtn.setPointerCapture(e.pointerId);
+            });
+            fabBtn.addEventListener('pointermove', (e) => {
+                if (!drag) return;
+                const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+                if (!drag.moved && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) drag.moved = true;
+                if (drag.moved) {
+                    const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                    langFab.style.left = clamp(drag.left + dx, 4, window.innerWidth - w - 4) + 'px';
+                    langFab.style.top = clamp(drag.top + dy, 4, window.innerHeight - h - 4) + 'px';
+                }
+            });
+            const endDrag = (e) => {
+                if (!drag) return;
+                const moved = drag.moved;
+                drag = null;
+                try { fabBtn.releasePointerCapture(e.pointerId); } catch (err) {}
+                if (!moved) openMenu(!langFab.classList.contains('open'));
+            };
+            fabBtn.addEventListener('pointerup', endDrag);
+            fabBtn.addEventListener('pointercancel', () => { drag = null; });
+
+            // 点菜单外任意处收起
+            document.addEventListener('click', (e) => {
+                if (!langFab.contains(e.target)) openMenu(false);
+            });
+            // 视口变化时把按钮拉回可视范围，避免拖到窗口外后找不回
+            window.addEventListener('resize', () => {
+                const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                langFab.style.left = clamp(parseFloat(langFab.style.left) || 0, 4, window.innerWidth - w - 4) + 'px';
+                langFab.style.top = clamp(parseFloat(langFab.style.top) || 0, 4, window.innerHeight - h - 4) + 'px';
+            });
+        }
+
+        function updateLanguageVisibility() {
+            // 只显示当前选中语言的整段译文（段落级），英文原文始终可见
+            document.querySelectorAll('.translation').forEach(trans => {
+                const lang = trans.classList[1]; // 第二个 class 是语言码
+                trans.classList.toggle('visible', currentLang !== 'en' && lang === currentLang);
+            });
+        }
+
+        // 初始化
+        updateLanguageVisibility();
+        audio.addEventListener('loadedmetadata', updateProgress);
+    </script>
+    <style id="audio-multi-source-style">
+    .audio-status {
+        display: none;
+        margin-top: 8px;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #8a8f99;
+        word-break: break-all;
+    }
+
+    .audio-status.show {
+        display: block;
+    }
+
+    .audio-status.error {
+        color: #c0392b;
+    }
+    </style>
+<script id="audio-multi-source">
+(function () {
+    // 候选按序尝试：raw 直连最快但逐次随机超时，Pages 稳但实测只有约 10KB/s，
+    // 对象存储接上后排在最前。三个源的失效方式不同，所以要逐个退，而不是只挂一条。
+    var CANDIDATES = ["https://raw.githubusercontent.com/yaojgielts/ielts-site/main/audio/2026-12-17-aee-2741-want-to-get-more-bang-for-your-buck.mp3", "https://yaojgielts.github.io/ielts-site/audio/2026-12-17-aee-2741-want-to-get-more-bang-for-your-buck.mp3"];
+    var audio = document.getElementById('audio');
+    if (!audio) return;
+
+    var box = document.getElementById('audioStatus');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'audioStatus';
+        box.setAttribute('role', 'status');
+        (audio.parentNode || document.body).appendChild(box);
+    }
+
+    // 只做头部与首帧的按需取数：整集 64kbps 约 8.5MB，开页就全量预拉会把
+    // 下行流量白烧在没点播放的人身上。
+    audio.preload = 'metadata';
+
+    // 挂死的连接既不触发 error 也不触发 end，只能靠计时判定。首字节给 25s：实测 raw
+    // 成功返回时最慢到过 23.6s，设 12s 会把本来能通的源主动判死（第一版就是这么写的）。
+    // 之后每收到一次 progress 就续期，所以慢但还在收字的源不会被掐。
+    var LOAD_TIMEOUT = 25000;
+    var idx = -1;
+    var timer = null;
+    var resumeAt = 0;
+    var wasPlaying = false;
+
+    function hostOf(u) {
+        try { return new URL(u).hostname; } catch (e) { return u; }
+    }
+
+    function setStatus(text, isError) {
+        box.textContent = text || '';
+        box.className = 'audio-status' + (text ? ' show' : '') + (isError ? ' error' : '');
+    }
+
+    function stopWatchdog() {
+        if (timer) { clearTimeout(timer); timer = null; }
+    }
+
+    function armWatchdog() {
+        stopWatchdog();
+        timer = setTimeout(advance, LOAD_TIMEOUT);
+    }
+
+    function uniqueHosts(list) {
+        var seen = [];
+        list.forEach(function (u) {
+            var h = hostOf(u);
+            if (seen.indexOf(h) < 0) seen.push(h);
+        });
+        return seen;
+    }
+
+    function use(i) {
+        idx = i;
+        audio.src = CANDIDATES[i];
+        audio.load();
+        armWatchdog();
+        setStatus(
+            i === 0
+                ? '正在加载：' + hostOf(CANDIDATES[i])
+                : '第 ' + (i + 1) + '/' + CANDIDATES.length + ' 个源重试：' + hostOf(CANDIDATES[i]),
+            false
+        );
+    }
+
+    function advance() {
+        // 已经拿到元数据说明这份源是活的，之后的卡顿属于正常缓冲，不要再换源
+        if (audio.readyState >= 1) { stopWatchdog(); return; }
+        var next = idx + 1;
+        if (next >= CANDIDATES.length) {
+            stopWatchdog();
+            setStatus(
+                '音频取不到：' + uniqueHosts(CANDIDATES).join('、') + ' 都没有响应，稍后重试或刷新页面。',
+                true
+            );
+            return;
+        }
+        // 换源要保住进度和播放意图，否则听到一半遇到超时的学生会被弹回 0:00
+        resumeAt = audio.currentTime || 0;
+        wasPlaying = !audio.paused;
+        use(next);
+    }
+
+    audio.addEventListener('loadedmetadata', function () {
+        stopWatchdog();
+        setStatus('', false);
+        if (wasPlaying && resumeAt > 0 && isFinite(audio.duration) && resumeAt < audio.duration) {
+            audio.currentTime = resumeAt;
+            audio.play().catch(function () { /* 浏览器可能拒绝自动续播，忽略 */ });
+        }
+        resumeAt = 0;
+        wasPlaying = false;
+    });
+
+    // 硬错误（404/403/连接被重置）走这条，和超时共用同一个退避序列
+    audio.addEventListener('error', advance);
+
+    audio.addEventListener('progress', function () {
+        if (idx >= 0 && audio.readyState === 0) armWatchdog();
+    });
+
+    if (!CANDIDATES.length) {
+        setStatus('本集没有可用的音频地址。', true);
+    } else {
+        use(0);
+    }
+})();
+</script>
+</body>
+</html>
