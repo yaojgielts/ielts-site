@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AEE: Which or Where? Let&#x27;s Make Relative Clauses Simple!</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            /* 不能用 overflow: hidden，否则 .lang-tabs 的 sticky 失效（会被当成滚动容器） */
+            overflow: visible;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .header .meta {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .audio-player {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #eee;
+        }
+
+        audio {
+            width: 100%;
+        }
+
+        .lang-fab {
+            position: fixed;
+            z-index: 100;
+            /* left/top 由脚本初始化到右下角，拖动时实时更新；fixed 故不随页面滚动 */
+        }
+
+        .lang-fab-btn {
+            width: 52px;
+            height: 52px;
+            border: none;
+            border-radius: 50%;
+            background: #667eea;
+            color: #fff;
+            font-size: 24px;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+            touch-action: none;  /* 交给指针事件处理拖动，避免触屏滚动时误拖 */
+            user-select: none;
+        }
+
+        .lang-fab-menu {
+            position: absolute;
+            bottom: 62px;
+            right: 0;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+            padding: 6px;
+            min-width: 150px;
+            display: none;
+        }
+
+        .lang-fab.open .lang-fab-menu {
+            display: block;
+        }
+
+        .lang-fab-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 9px 10px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+            color: #333;
+            text-align: left;
+        }
+
+        .lang-fab-item:hover {
+            background: #f0f0f0;
+        }
+
+        .lang-fab-item.active {
+            background: #667eea;
+            color: #fff;
+        }
+
+        .lang-fab-item .f {
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .paragraph {
+            margin-bottom: 25px;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .paragraph.active {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+            box-shadow: 0 2px 8px rgba(255, 193, 7, 0.2);
+        }
+
+        /* 广告/无文本片段：音频在播但文本里没有对应句子，亮出「即将继续」的那一段，
+           免得高亮停在旧句上看着像卡死 */
+        .paragraph.gap-next {
+            background: #eef2ff;
+            border-left-color: #94a3b8;
+        }
+
+        .paragraph.gap-next::before {
+            content: "广告或无文本片段 · 下面即将继续";
+            display: inline-block;
+            font-size: 12px;
+            color: #64748b;
+            background: #e2e8f0;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-bottom: 8px;
+        }
+
+        .original {
+            font-size: 18px;
+            font-weight: 500;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .sentence {
+            cursor: pointer;
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .sentence.played {
+            opacity: 0.55;
+        }
+
+        .sentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .translation {
+            font-size: 16px;
+            color: #444;
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            line-height: 1.85;
+            display: none;
+        }
+
+        .translation.visible {
+            display: block;
+        }
+
+        .lang-label {
+            display: inline-block;
+            font-size: 12px;
+            color: #888;
+            background: #eceff1;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        .tsentence {
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .tsentence.played {
+            opacity: 0.6;
+        }
+
+        .tsentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .controls {
+            padding: 15px 30px;
+            background: #f8f9fa;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5a6fd6;
+        }
+
+        .btn-secondary {
+            background: #e9ecef;
+            color: #495057;
+        }
+
+        .btn-secondary:hover {
+            background: #dee2e6;
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .speed-control select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .progress {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .footer {
+            padding: 20px 30px 28px;
+            border-top: 1px solid #eee;
+            color: #888;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .footer a {
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 8px;
+            }
+
+            .header, .controls {
+                padding: 12px;
+            }
+
+            /* 窄屏把内容区/段落/译文的左右内边距压到最小，让中英对照尽量一屏放下 */
+            .content {
+                padding: 12px 6px;
+            }
+
+            .paragraph {
+                padding: 10px 6px;
+            }
+
+            .translation {
+                padding: 8px 8px;
+            }
+
+            .original {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>AEE: Which or Where? Let&#x27;s Make Relative Clauses Simple!</h1>
+            <div class="meta">
+                <span>Source: All Ears English</span> |
+                <span>Date: 2026-12-19</span>
+                 | <a href="https://www.allearsenglish.com/fluencyscore" style="color: white;">Original Link</a>
+            </div>
+        </div>
+
+        <div class="audio-player">
+            <!-- 候选地址由脚本逐个赋给 audio.src，不在这里挂多条 <source>：
+                 native source 回退只在「取回硬错误」时前进，而我们实测的失败是连接挂死
+                 （raw 那边 1.8s 到 25s 超时都有可能），浏览器既不报错也不换源，得由脚本
+                 计时判定后主动中断重连，同时才能把「哪个源失败了」显示出来。 -->
+            <audio id="audio" controls>
+                Your browser does not support the audio element.
+            </audio>
+            <div class="audio-status" id="audioStatus" role="status"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-primary" id="playPauseBtn">Play</button>
+            <div class="speed-control">
+                <label>Speed:</label>
+                <select id="speedSelect">
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1" selected>1x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="2">2x</option>
+                </select>
+            </div>
+            <div class="progress" id="progress">0:00 / 0:00</div>
+        </div>
+
+        <div class="content" id="content">
+            <div class="paragraph"><div class="original"><span class="sentence" data-start="0.000" data-end="3.547" id="sentence-0">This is the All Ears English podcast.</span> <span class="sentence" data-start="3.547" data-end="4.985" id="sentence-1">Which or where?</span> <span class="sentence" data-start="4.985" data-end="8.340" id="sentence-2">Let&#x27;s make relative clauses simple.</span> <span class="sentence" data-start="8.340" data-end="14.803" id="sentence-3">Welcome to the All Ears English podcast, downloaded more than 200 million times.</span> <span class="sentence" data-start="14.803" data-end="18.034" id="sentence-4">Are you feeling stuck with your English?</span> <span class="sentence" data-start="18.034" data-end="33.545" id="sentence-5">We&#x27;ll show you how to become fearless and fluent by focusing on connection, not perfection with your American hosts, Aubrey Carter, the IELTS whiz, and Lindsay McMahon, the English adventurer.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="0">이것은 모든 귀의 영어 팟캐스트입니다.</span> <span class="tsentence" data-sentence="1">어느 쪽이나 어디서?</span> <span class="tsentence" data-sentence="2">상대적인 조항을 간단하게 해봅시다.</span> <span class="tsentence" data-sentence="3">모든 귀의 영어 팟캐스트에 오신 것을 환영합니다. 2억 번 이상 다운로드되었습니다.</span> <span class="tsentence" data-sentence="4">영어에 갇혀있다고 생각하시나요?</span> <span class="tsentence" data-sentence="5">우리는 여러분의 미국 호스트인 오브리 카터 (Aubrey Carter) 와 영국의 모험가인 린디스 맥마존 (Lindsay McMahon) 와의 완벽한 연결에 초점을 맞추어 무겁고 유창하게 행동하는 방법을 알려줄 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="33.545" data-end="37.180" id="sentence-6">Coming to you from Arizona and Colorado, USA.</span> <span class="sentence" data-start="37.180" data-end="46.302" id="sentence-7">And to get your transcripts delivered by email every week, go to allearsenglish.com forward slash subscribe.</span> <span class="sentence" data-start="46.302" data-end="61.843" id="sentence-8">Your life is interesting to you, but when you use simple rather than complex sentences to describe your thoughts, experiences, and opinions, it might not sound that engaging to others.</span> <span class="sentence" data-start="61.843" data-end="64.799" id="sentence-9">Find out what to do about it today.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="6">미국 애리조나와 콜로라도에서 왔습니다.</span> <span class="tsentence" data-sentence="7">그리고 매주 이메일로 송신되는 각본을 받으려면 allearsenglish.com에 접속해서 Slash 가입을 진행하세요.</span> <span class="tsentence" data-sentence="8">당신 의 삶 은 흥미 가 있습니다. 하지만 당신 의 생각, 경험, 견해 를 설명 하기 위해 복잡한 문장을 사용 하는 것 보다 단순 한 문장을 이용 할 때, 다른 사람 들 에게 그렇게 매력적 으로 들리지 않을 수 있습니다.</span> <span class="tsentence" data-sentence="9">오늘 어떻게 해야 할지 알아봐</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="64.799" data-end="70.543" id="sentence-10">Do you ever start speaking English and suddenly the words disappear?</span> <span class="sentence" data-start="70.543" data-end="80.256" id="sentence-11">You pause too much, you hesitate, you know what you want to say, but only later, not in the moment when it matters.</span> <span class="sentence" data-start="80.256" data-end="85.493" id="sentence-12">This is where your fluency is breaking down, and it&#x27;s fixable.</span> <span class="sentence" data-start="85.493" data-end="89.716" id="sentence-13">That&#x27;s why we created our two minute fluency quiz.</span> <span class="sentence" data-start="89.716" data-end="96.642" id="sentence-14">It shows you your exact English level right now, so you know what to work on next.</span> <span class="sentence" data-start="96.642" data-end="98.500" id="sentence-15">Are you B1, B2, or C1?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="10">영어로 말하기 시작해서 갑자기 단어가 사라진 적이 있나요?</span> <span class="tsentence" data-sentence="11">너무 많이 멈추고, 망설이고, 무슨 말을 해야 하는지 알지만, 나중에만, 중요한 순간에 그러지 않습니다.</span> <span class="tsentence" data-sentence="12">여기서 유동성이 떨어지고 있고, 바로잡을 수 있습니다.</span> <span class="tsentence" data-sentence="13">그래서 2분짜리 유창성 퀴즈를 만들었습니다.</span> <span class="tsentence" data-sentence="14">지금 여러분의 정확한 영어 수준을 보여줍니다. 그래서 다음에 무엇을 해야 하는지 알 수 있습니다.</span> <span class="tsentence" data-sentence="15">당신은 B1, B2 또는 C1입니까?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="98.500" data-end="99.260" id="sentence-16">Find out.</span> <span class="sentence" data-start="99.260" data-end="109.369" id="sentence-17">Go now to allearsenglish.com slash fluency score and get clarity on your English level and how you can improve this year.</span> <span class="sentence" data-start="109.369" data-end="110.622" id="sentence-18">Starting today.</span> <span class="sentence" data-start="110.622" data-end="116.470" id="sentence-19">One more time, go to allearsenglish.com slash f-l-u-e-n-c-y-s-c-o-r-e.</span> <span class="sentence" data-start="116.470" data-end="121.879" id="sentence-20">Hello, Lindsay.</span> <span class="sentence" data-start="121.879" data-end="128.370" id="sentence-21">How are you today?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="16">알아봐</span> <span class="tsentence" data-sentence="17">이제 allearsenglish.com에 가서 유창성 점수를 줄이고 영어 수준과 올해 어떻게 개선할 수 있는지 명확하게 알아보세요.</span> <span class="tsentence" data-sentence="18">오늘부터</span> <span class="tsentence" data-sentence="19">한 번 더, allearsenglish.com에 가서 slash f-l-u-e-n-c-y-s-sc-o-r-e.</span> <span class="tsentence" data-sentence="20">안녕, 랜디즈</span> <span class="tsentence" data-sentence="21">오늘 어때요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="128.370" data-end="129.225" id="sentence-22">Good, Aubrey.</span> <span class="sentence" data-start="129.225" data-end="130.410" id="sentence-23">How are you doing?</span> <span class="sentence" data-start="130.410" data-end="131.121" id="sentence-24">Excellent.</span> <span class="sentence" data-start="131.121" data-end="132.970" id="sentence-25">I have a question for you.</span> <span class="sentence" data-start="132.970" data-end="139.160" id="sentence-26">What is a place that is particularly memorable for you?</span> <span class="sentence" data-start="139.160" data-end="140.464" id="sentence-27">That&#x27;s a good question.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="22">잘 됐어, 오브리</span> <span class="tsentence" data-sentence="23">안녕하세요?</span> <span class="tsentence" data-sentence="24">- 훌륭해요</span> <span class="tsentence" data-sentence="25">물어볼게 있어</span> <span class="tsentence" data-sentence="26">특히 기억에 남는 곳 은 무엇 입니까?</span> <span class="tsentence" data-sentence="27">좋은 질문이야</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="140.464" data-end="144.548" id="sentence-28">Well, Boulder, Colorado, where I got married is really memorable for me.</span> <span class="sentence" data-start="144.548" data-end="147.440" id="sentence-29">I think most of us remember our wedding day, right?</span> <span class="sentence" data-start="147.840" data-end="149.279" id="sentence-30">That&#x27;s a really good example.</span> <span class="sentence" data-start="149.279" data-end="150.917" id="sentence-31">No one forgets their wedding day.</span> <span class="sentence" data-start="150.917" data-end="153.449" id="sentence-32">Boulder, Colorado, what a beautiful place to do it.</span> <span class="sentence" data-start="153.449" data-end="154.640" id="sentence-33">Was it in the mountains?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="28">제가 결혼한 콜로라도 볼더는 정말 기억에 남는 곳입니다.</span> <span class="tsentence" data-sentence="29">우리 대부분은 결혼일을 기억하잖아요?</span> <span class="tsentence" data-sentence="30">정말 좋은 예입니다.</span> <span class="tsentence" data-sentence="31">아무도 결혼일을 잊지 않습니다.</span> <span class="tsentence" data-sentence="32">볼더, 콜로라도, 할 수 있는 아름다운 곳이죠.</span> <span class="tsentence" data-sentence="33">산에 있었나요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="156.580" data-end="158.420" id="sentence-34">Boulder was kind of in the mountains, right?</span> <span class="sentence" data-start="158.420" data-end="164.283" id="sentence-35">Yeah, it&#x27;s in the mountains, but it was actually on a working farm that does weddings, of course.</span> <span class="sentence" data-start="164.283" data-end="167.728" id="sentence-36">It wasn&#x27;t just a purely working farm and beautiful venue.</span> <span class="sentence" data-start="167.728" data-end="170.205" id="sentence-37">We did something totally just very silly.</span> <span class="sentence" data-start="170.205" data-end="172.744" id="sentence-38">We hired this set of donkeys that came in.</span> <span class="sentence" data-start="172.744" data-end="177.579" id="sentence-39">They were like our beer donkeys where they carried beer in and greeted everyone.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="34">볼더는 산에 있었지, 그렇죠?</span> <span class="tsentence" data-sentence="35">네, 산에 있긴 하지만 실제로는 결혼식을 올리는 농장이었죠</span> <span class="tsentence" data-sentence="36">그것은 순전히 작동하는 농장과 아름다운 장소가 아니었습니다.</span> <span class="tsentence" data-sentence="37">정말 멍청한 짓을 한 거야</span> <span class="tsentence" data-sentence="38">우리는 이 집단을 고용했습니다.</span> <span class="tsentence" data-sentence="39">그들은 맥주를 가져와서 모든 사람들을 환영하는 우리의 맥주驴와 같았습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="177.579" data-end="179.755" id="sentence-40">People took photos with the donkeys.</span> <span class="sentence" data-start="179.755" data-end="180.480" id="sentence-41">I love that.</span> <span class="sentence" data-start="180.480" data-end="181.717" id="sentence-42">I mean, that&#x27;s so you.</span> <span class="sentence" data-start="181.717" data-end="184.135" id="sentence-43">Just to do something very different, right?</span> <span class="sentence" data-start="184.135" data-end="188.689" id="sentence-44">Most people who attended your wedding had probably never seen anything like that.</span> <span class="sentence" data-start="188.689" data-end="189.364" id="sentence-45">I love that.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="40">사람들은 비둘기와 함께 사진을 찍었습니다.</span> <span class="tsentence" data-sentence="41">사랑해요</span> <span class="tsentence" data-sentence="42">그게 네 말야</span> <span class="tsentence" data-sentence="43">아주 다른 일을 하기 위해서죠?</span> <span class="tsentence" data-sentence="44">당신의 결혼식에 참석한 대부분의 사람들은 아마도 그런 것을 본 적이 없었을 것입니다.</span> <span class="tsentence" data-sentence="45">사랑해요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="189.364" data-end="190.320" id="sentence-46">Be unique, right?</span> <span class="sentence" data-start="190.320" data-end="191.264" id="sentence-47">Yes, very unique.</span> <span class="sentence" data-start="191.264" data-end="192.320" id="sentence-48">Very much worth it.</span> <span class="sentence" data-start="192.320" data-end="193.920" id="sentence-49">So, yeah, good times.</span> <span class="sentence" data-start="193.920" data-end="196.843" id="sentence-50">Well, I noticed you used a relative clause there.</span> <span class="sentence" data-start="196.843" data-end="206.270" id="sentence-51">You said Boulder, Colorado, where I got married, which was intentional because we got a great question about relative clauses that begin with where and which.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="46">독특해, 맞죠?</span> <span class="tsentence" data-sentence="47">예, 매우 독특합니다.</span> <span class="tsentence" data-sentence="48">정말 가치가 있습니다.</span> <span class="tsentence" data-sentence="49">그래서, 예, 좋은 시간.</span> <span class="tsentence" data-sentence="50">상대적인 문장을 썼다는 걸 알아봤어요</span> <span class="tsentence" data-sentence="51">제가 결혼한 콜로라도의 볼더에 대해 말씀하셨어요. 의도적으로요. 왜냐하면 우리가 어디서, 어떤 문구에서 시작되는 상대적인 문구에 대해 훌륭한 질문을 받았기 때문입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="206.270" data-end="208.000" id="sentence-52">How do you know which to use?</span> <span class="sentence" data-start="208.720" data-end="210.459" id="sentence-53">We&#x27;re going to dive into that today.</span> <span class="sentence" data-start="210.459" data-end="211.570" id="sentence-54">This is tricky grammar.</span> <span class="sentence" data-start="211.570" data-end="213.013" id="sentence-55">This is tricky grammar.</span> <span class="sentence" data-start="213.013" data-end="222.050" id="sentence-56">This is something we covered a lot in our Connected Communicator course, getting into the B2C1 level, making our sentences more complex, Aubrey.</span> <span class="sentence" data-start="222.690" data-end="225.855" id="sentence-57">But I&#x27;m going to go ahead and announce the question from our listener.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="52">어느 쪽을 사용하는지 어떻게 알죠?</span> <span class="tsentence" data-sentence="53">우리는 오늘 그것에 몰입할 것입니다.</span> <span class="tsentence" data-sentence="54">이 문법은 복잡합니다.</span> <span class="tsentence" data-sentence="55">이 문법은 복잡합니다.</span> <span class="tsentence" data-sentence="56">이것은 우리가 연결된 커뮤니케이터 코스에서 많이 다루었던 것입니다. B2C1 수준으로 들어가서 문장을 더 복잡하게 만들었습니다.</span> <span class="tsentence" data-sentence="57">하지만 저는 청취자의 질문에 대해 말씀드리겠습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="225.855" data-end="226.850" id="sentence-58">It comes from YouTube.</span> <span class="sentence" data-start="226.850" data-end="230.296" id="sentence-59">Guys, don&#x27;t forget we have a YouTube channel.</span> <span class="sentence" data-start="230.296" data-end="232.210" id="sentence-60">It&#x27;s from air2grillet393.</span> <span class="sentence" data-start="232.210" data-end="233.090" id="sentence-61">You ready for the question?</span> <span class="sentence" data-start="233.090" data-end="234.210" id="sentence-62">Yeah, let&#x27;s do it.</span> <span class="sentence" data-start="234.210" data-end="240.060" id="sentence-63">Could you explain when to use which and when to use where in relative clauses?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="58">유튜브에서 왔어요.</span> <span class="tsentence" data-sentence="59">유튜브 채널이 있다는 걸 잊지 마세요.</span> <span class="tsentence" data-sentence="60">에어2그릴레트393에서 왔어요</span> <span class="tsentence" data-sentence="61">질문 준비 됐어?</span> <span class="tsentence" data-sentence="62">그래, 해보자</span> <span class="tsentence" data-sentence="63">어떤 문장을 언제, 어디서 사용해야 하는지 설명해 주시겠습니까?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="240.060" data-end="242.342" id="sentence-64">Yes, relative clauses are so tricky.</span> <span class="sentence" data-start="242.342" data-end="251.406" id="sentence-65">It is really difficult to know how to introduce them, how to use them without making the sentence feel too choppy sometimes or too long, right?</span> <span class="sentence" data-start="251.406" data-end="263.450" id="sentence-66">When we&#x27;re adding these clauses that give more information about a noun or a subject, sometimes it can start to feel really wordy and you might struggle with the grammar a little bit, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="64">그래, 상대적인 조항은 너무 복잡해요.</span> <span class="tsentence" data-sentence="65">문장을 너무 짜릿하거나 너무 길게 만들지 않고 어떻게 소개하고 사용하는지 아는 것은 정말 어렵습니다. 그렇죠?</span> <span class="tsentence" data-sentence="66">명목이나 주체에 대한 더 많은 정보를 제공하는 문장을 추가할 때, 때로는 말 그대로 느껴질 수 있습니다. 그리고 문법에서 조금 어려움을 겪을 수도 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="263.450" data-end="266.746" id="sentence-67">Which relative pronoun do I use to begin the clause?</span> <span class="sentence" data-start="266.746" data-end="267.950" id="sentence-68">That&#x27;s tough stuff.</span> <span class="sentence" data-start="267.950" data-end="269.684" id="sentence-69">Yeah, it really matters too, right?</span> <span class="sentence" data-start="269.684" data-end="274.590" id="sentence-70">We&#x27;re talking about our life here, telling stories about things we&#x27;ve done throughout our lifetime.</span> <span class="sentence" data-start="275.390" data-end="278.160" id="sentence-71">So again, these relative clauses, they come up all the time.</span> <span class="sentence" data-start="278.160" data-end="283.470" id="sentence-72">They might be a barrier, a hurdle for a lot of our listeners, but hopefully not by the end of this episode, Aubrey.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="67">문장을 시작하기 위해 어떤 상대적 대명사를 사용합니까?</span> <span class="tsentence" data-sentence="68">힘든 일이죠.</span> <span class="tsentence" data-sentence="69">그래요, 정말 중요해요, 그렇죠?</span> <span class="tsentence" data-sentence="70">우리는 우리의 삶에 대해 이야기하고 있습니다. 우리 평생 동안 우리가 한 일들에 대한 이야기를 들려줍니다.</span> <span class="tsentence" data-sentence="71">다시 말하지만, 이러한 상대적인 조항들은 항상 등장합니다.</span> <span class="tsentence" data-sentence="72">그들은 많은 청취자들에게 장애물이 될 수도 있지만, 이번 에피소드가 끝날 때까지는 그렇지 않기를 바랍니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="283.470" data-end="284.189" id="sentence-73">Yes, exactly.</span> <span class="sentence" data-start="284.189" data-end="290.601" id="sentence-74">Because for the most part, native speakers don&#x27;t have to stop and think, which relative clause should I know, right?</span> <span class="sentence" data-start="290.601" data-end="292.039" id="sentence-75">We know what sounds right.</span> <span class="sentence" data-start="292.039" data-end="293.421" id="sentence-76">We know what feels right.</span> <span class="sentence" data-start="293.421" data-end="295.024" id="sentence-77">We&#x27;re throwing them in there.</span> <span class="sentence" data-start="295.024" data-end="303.150" id="sentence-78">But as you&#x27;re learning English, that can start happening the more you are paying attention to English and shadowing and taking in a lot of English.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="73">그래, 정확히요.</span> <span class="tsentence" data-sentence="74">왜냐하면 대부분의 경우, 모국어 사용자들은 멈춰서 어떤 상대적인 구항을 알아야 하는지에 대해 생각할 필요가 없기 때문입니다.</span> <span class="tsentence" data-sentence="75">무슨 말이 맞는지 알고 있습니다.</span> <span class="tsentence" data-sentence="76">우리는 무엇이 옳은지 알고 있습니다.</span> <span class="tsentence" data-sentence="77">우린 그들을 던져버릴거야.</span> <span class="tsentence" data-sentence="78">하지만 여러분이 영어를 배우면서, 여러분은 영어에 더 많은 관심을 기울이고, 많은 영어를 습득할 수 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="303.150" data-end="310.696" id="sentence-79">But at first, when you&#x27;re just starting to use relative clauses and make your sentences more complex, this can be a little difficult.</span> <span class="sentence" data-start="310.696" data-end="313.419" id="sentence-80">So we&#x27;re excited to clear this up for you today.</span> <span class="sentence" data-start="313.419" data-end="318.865" id="sentence-81">Yes, guys, if you love our style of connection, not perfection, hit the follow button right now.</span> <span class="sentence" data-start="318.865" data-end="322.496" id="sentence-82">And again, like I said earlier, this question came from YouTube.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="79">하지만 처음에는 상대적인 문장을 사용하고 문장을 좀 더 복잡하게 만들 때 조금 어려울 수 있습니다.</span> <span class="tsentence" data-sentence="80">그래서 우리는 오늘 여러분께 이 문제를 명확히 하기 위해 흥분했습니다.</span> <span class="tsentence" data-sentence="81">예, 여러분, 완벽하지 않고 우리의 연결 스타일을 좋아한다면 바로 다음 버튼을 누르세요.</span> <span class="tsentence" data-sentence="82">그리고 다시 말씀드렸듯이, 이 질문은 유튜브에서 왔습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="322.496" data-end="327.205" id="sentence-83">You can always subscribe to our show on YouTube if you prefer to watch this lesson.</span> <span class="sentence" data-start="327.205" data-end="328.396" id="sentence-84">That&#x27;s an option too.</span> <span class="sentence" data-start="328.396" data-end="328.623" id="sentence-85">Yes.</span> <span class="sentence" data-start="328.623" data-end="330.325" id="sentence-86">All right, let&#x27;s dive in here.</span> <span class="sentence" data-start="330.325" data-end="332.141" id="sentence-87">We&#x27;re going to start with where.</span> <span class="sentence" data-start="332.141" data-end="339.800" id="sentence-88">And we use where when a relative clause describes a place and explains what happened there or why it exists, what is done there, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="83">이 수업을 보고 싶다면 유튜브에서 우리의 쇼를 항상 구독할 수 있습니다.</span> <span class="tsentence" data-sentence="84">그건 또한 선택의 여지가 있습니다.</span> <span class="tsentence" data-sentence="85">- 그래요</span> <span class="tsentence" data-sentence="86">좋아요, 여기 잠수해 보죠.</span> <span class="tsentence" data-sentence="87">어디서 시작해야 할까요?</span> <span class="tsentence" data-sentence="88">그리고 우리는 상대적인 구항이 어떤 장소를 설명하고 그 곳에서 무슨 일이 일어났는지 또는 왜 존재하는지 설명할 때,</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="339.800" data-end="343.374" id="sentence-89">You&#x27;re giving more information about a place that&#x27;s been named.</span> <span class="sentence" data-start="343.374" data-end="345.360" id="sentence-90">Just like Lindsay&#x27;s example, right?</span> <span class="sentence" data-start="345.360" data-end="350.352" id="sentence-91">Boulder, Colorado, where I was married, you&#x27;re giving more information about that place.</span> <span class="sentence" data-start="350.352" data-end="350.579" id="sentence-92">Yes.</span> <span class="sentence" data-start="350.579" data-end="353.699" id="sentence-93">It really does make your sentences more complex, right?</span> <span class="sentence" data-start="353.699" data-end="356.763" id="sentence-94">Allows you to express yourself, show more of yourself.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="89">이름 붙여진 장소에 대한 더 많은 정보를 제공하고 있습니다.</span> <span class="tsentence" data-sentence="90">린세이의 예처럼요?</span> <span class="tsentence" data-sentence="91">제가 결혼했던 볼더, 콜로라도에서 그 장소에 대해 더 많은 정보를 알려주고 있습니다.</span> <span class="tsentence" data-sentence="92">- 그래요</span> <span class="tsentence" data-sentence="93">문장을 좀 더 복잡하게 만들죠?</span> <span class="tsentence" data-sentence="94">자신을 표현할 수 있게 해줍니다. 자신을 더 많이 보여주죠.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="356.763" data-end="361.188" id="sentence-95">So for example, I love going to cafes again, again, saying this one more time.</span> <span class="sentence" data-start="361.188" data-end="364.365" id="sentence-96">I love going to cafes where I can relax and read a book.</span> <span class="sentence" data-start="364.365" data-end="364.592" id="sentence-97">Yes.</span> <span class="sentence" data-start="364.592" data-end="370.039" id="sentence-98">And we&#x27;ve talked about this in the past, but if you only use simple sentences, it&#x27;s very choppy.</span> <span class="sentence" data-start="370.039" data-end="374.918" id="sentence-99">If you said, I love going to cafes, I can relax there, I can read a book there, right?</span> <span class="sentence" data-start="374.918" data-end="376.960" id="sentence-100">It&#x27;s choppy, these simple sentences.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="95">그래서 예를 들어, 저는 카페로 다시 갈 것을 좋아합니다. 다시 한 번 이렇게 말하죠.</span> <span class="tsentence" data-sentence="96">저는 휴식을 취하고 책을 읽을 수 있는 카페로 가는 것을 좋아합니다.</span> <span class="tsentence" data-sentence="97">- 그래요</span> <span class="tsentence" data-sentence="98">우리는 과거에도 이것에 대해 이야기했지만, 간단한 문장을 사용한다면, 그것은 매우 혼란스럽습니다.</span> <span class="tsentence" data-sentence="99">카페를 좋아하고 휴식을 취하고 책을 읽을 수 있다고 말한다면?</span> <span class="tsentence" data-sentence="100">이런 간단한 문장들이 엉뚱해요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="376.960" data-end="382.340" id="sentence-101">We use relative clauses to combine it together in a complex sentence that flows more smoothly.</span> <span class="sentence" data-start="382.340" data-end="395.433" id="sentence-102">And not to mention if you&#x27;re ever, let&#x27;s say, writing a novel or drafting out something, a narrative, your storytelling, you don&#x27;t want to have that choppiness because you lose momentum in the actual content of the story, Aubrey.</span> <span class="sentence" data-start="395.433" data-end="396.348" id="sentence-103">Yes, absolutely.</span> <span class="sentence" data-start="396.348" data-end="399.493" id="sentence-104">Especially in writing, this is an absolute must, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="101">우리는 상대적인 문장을 사용하여 더 원활하게 흐르는 복잡한 문장으로 결합합니다.</span> <span class="tsentence" data-sentence="102">만약 여러분이 소설을 쓰고, 혹은 어떤 이야기를 짜고, 이야기만 하고 있다면, 여러분은 그 단절감을 갖고 싶지 않습니다. 왜냐하면 당신은 이야기의 실제 내용에 대한 추진력을 잃기 때문입니다.</span> <span class="tsentence" data-sentence="103">아뇨, 확실히요</span> <span class="tsentence" data-sentence="104">특히 필기적으로, 이것은 절대적으로 필수적입니다, 그렇죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="399.493" data-end="401.780" id="sentence-105">You need to tie your sentences together.</span> <span class="sentence" data-start="401.780" data-end="403.209" id="sentence-106">You want writing to flow.</span> <span class="sentence" data-start="403.209" data-end="405.382" id="sentence-107">So you need these subordinate clauses.</span> <span class="sentence" data-start="405.382" data-end="405.668" id="sentence-108">Yeah.</span> <span class="sentence" data-start="405.668" data-end="406.983" id="sentence-109">What&#x27;s another example?</span> <span class="sentence" data-start="406.983" data-end="411.728" id="sentence-110">You might say, I studied at a school where students were encouraged to be creative.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="105">문장을 묶어야 합니다.</span> <span class="tsentence" data-sentence="106">글쓰기가 흐르길 원해요.</span> <span class="tsentence" data-sentence="107">그래서 당신은 이 하위 조항이 필요합니다.</span> <span class="tsentence" data-sentence="108">- 그래요</span> <span class="tsentence" data-sentence="109">또 다른 예는 무엇일까요?</span> <span class="tsentence" data-sentence="110">저는 학생들이 창의력을 발휘하도록 격려되는 학교에서 공부했습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="411.728" data-end="415.559" id="sentence-111">And again, you could say, I studied at, you know, named the school.</span> <span class="sentence" data-start="415.559" data-end="418.189" id="sentence-112">Students there were encouraged to be creative.</span> <span class="sentence" data-start="418.189" data-end="422.420" id="sentence-113">This flows much more smoothly to tie them together with a relative clause.</span> <span class="sentence" data-start="422.980" data-end="423.281" id="sentence-114">Yeah.</span> <span class="sentence" data-start="423.281" data-end="425.628" id="sentence-115">What was your school all about, Aubrey?</span> <span class="sentence" data-start="425.628" data-end="426.771" id="sentence-116">What would you say?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="111">그리고 다시 말해서, 저는 학교에서 공부했습니다. 학교라는 이름을 붙였습니다.</span> <span class="tsentence" data-sentence="112">그 학교 학생 들 은 창의적 인 태도 를 가질 수 있도록 격려 를 받았습니다.</span> <span class="tsentence" data-sentence="113">이것은 상대적인 조항으로 묶을 수 있도록 훨씬 더 원활하게 흐른다.</span> <span class="tsentence" data-sentence="114">- 그래요</span> <span class="tsentence" data-sentence="115">학교가 뭐였어 오브리?</span> <span class="tsentence" data-sentence="116">어떻게 생각하시나요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="426.771" data-end="429.599" id="sentence-117">You studied at a school where blah, blah, blah.</span> <span class="sentence" data-start="429.599" data-end="431.404" id="sentence-118">What would you say after that?</span> <span class="sentence" data-start="431.404" data-end="435.135" id="sentence-119">I studied at a school where people cared a lot about football.</span> <span class="sentence" data-start="435.135" data-end="438.806" id="sentence-120">I went to BYU and it&#x27;s a big football school and it still is.</span> <span class="sentence" data-start="438.806" data-end="443.138" id="sentence-121">Just a couple of days ago, there was a big ASU versus BYU football game.</span> <span class="sentence" data-start="443.138" data-end="448.433" id="sentence-122">And it&#x27;s a big deal here because there are so many ASU fans, but also a lot of BYU fans.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="117">넌 학교에서 공부했어</span> <span class="tsentence" data-sentence="118">그 후 뭐라고 하시겠습니까?</span> <span class="tsentence" data-sentence="119">저는 사람들이 축구에 대해 많은 관심을 가지고 있는 학교에서 공부했습니다.</span> <span class="tsentence" data-sentence="120">저는 BYU에 다녔습니다. 축구 학교가 큰 곳이죠. 지금도 그렇죠.</span> <span class="tsentence" data-sentence="121">며칠 전, 아주 큰 ASU와 BYU 축구 경기가 있었습니다.</span> <span class="tsentence" data-sentence="122">그리고 이것은 아주 큰 문제입니다. 왜냐하면 많은 ASU 팬들이 있고, 많은 BYU 팬들도 있기 때문입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="448.433" data-end="451.683" id="sentence-123">And sometimes they sort of don&#x27;t know who to root for.</span> <span class="sentence" data-start="451.683" data-end="453.247" id="sentence-124">And they&#x27;re so passionate.</span> <span class="sentence" data-start="453.247" data-end="454.270" id="sentence-125">It&#x27;s fascinating.</span> <span class="sentence" data-start="454.270" data-end="457.700" id="sentence-126">Americans really care about their college football teams.</span> <span class="sentence" data-start="458.500" data-end="459.068" id="sentence-127">No kidding.</span> <span class="sentence" data-start="459.068" data-end="467.016" id="sentence-128">We&#x27;re in the height of, I was in Boston this past weekend and we spent like three hours in a bar watching football games and my son wasn&#x27;t happy about it.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="123">그리고 때때로 그들은 누구를 위해 뿌리를 내야 하는지 모릅니다.</span> <span class="tsentence" data-sentence="124">그리고 그들은 너무 열정적입니다.</span> <span class="tsentence" data-sentence="125">정말 매력적입니다.</span> <span class="tsentence" data-sentence="126">미국인들은 대학 축구 팀을 정말 중요하게 생각합니다.</span> <span class="tsentence" data-sentence="127">농담이 아니야</span> <span class="tsentence" data-sentence="128">저는 지난 주말 보스턴에 있었는데 바에서 3시간 동안 축구 경기를 보고 있었습니다. 제 아들은 별로 기뻐하지 않았습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="467.016" data-end="468.771" id="sentence-129">I can tell you that neither was I.</span> <span class="sentence" data-start="468.771" data-end="471.404" id="sentence-130">This is not what I would choose to do with my time.</span> <span class="sentence" data-start="471.404" data-end="473.572" id="sentence-131">You&#x27;re such a supportive partner, Lindsay.</span> <span class="sentence" data-start="473.572" data-end="473.778" id="sentence-132">Yes.</span> <span class="sentence" data-start="473.778" data-end="474.139" id="sentence-133">I know.</span> <span class="sentence" data-start="474.139" data-end="474.501" id="sentence-134">I know.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="129">나도 그랬지 말아요</span> <span class="tsentence" data-sentence="130">저는 제 시간을 이렇게 선택하지 않겠습니다.</span> <span class="tsentence" data-sentence="131">넌 정말 지원하는 파트너야 린디즈</span> <span class="tsentence" data-sentence="132">- 그래요</span> <span class="tsentence" data-sentence="133">아뇨, 알아요</span> <span class="tsentence" data-sentence="134">아뇨, 알아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="474.501" data-end="476.720" id="sentence-135">The same thing has happened to me recently.</span> <span class="sentence" data-start="476.720" data-end="483.428" id="sentence-136">At a sports bar, there&#x27;s a football game on and I&#x27;m like trying to make a conversation to entertain myself.</span> <span class="sentence" data-start="483.428" data-end="484.682" id="sentence-137">And it doesn&#x27;t work.</span> <span class="sentence" data-start="484.682" data-end="486.061" id="sentence-138">They&#x27;re into the game.</span> <span class="sentence" data-start="486.061" data-end="487.440" id="sentence-139">They&#x27;re into the game.</span> <span class="sentence" data-start="487.440" data-end="490.666" id="sentence-140">They&#x27;re like dropping player names and their record and all this stuff.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="135">최근 저한테도 똑같은 일이 일어났습니다.</span> <span class="tsentence" data-sentence="136">스포츠 바에서 축구 경기가 열리고 있고, 저는 마치 대화를 나눌 수 있는 것 같은데요.</span> <span class="tsentence" data-sentence="137">그리고 효과가 없습니다.</span> <span class="tsentence" data-sentence="138">그들은 게임을 하고 있습니다.</span> <span class="tsentence" data-sentence="139">그들은 게임을 하고 있습니다.</span> <span class="tsentence" data-sentence="140">그들은 선수 이름과 기록과 그 모든 것들을 없애는 것과 같습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="490.666" data-end="494.800" id="sentence-141">And I&#x27;m like, okay, they want to talk about why they&#x27;re going for the two point conversion.</span> <span class="sentence" data-start="494.800" data-end="495.760" id="sentence-142">And I don&#x27;t care.</span> <span class="sentence" data-start="495.760" data-end="500.845" id="sentence-143">If I were there, Lindsay, you and I could have a chat while they&#x27;re all watching the game.</span> <span class="sentence" data-start="500.845" data-end="501.354" id="sentence-144">For sure.</span> <span class="sentence" data-start="501.354" data-end="501.919" id="sentence-145">All right.</span> <span class="sentence" data-start="501.919" data-end="502.540" id="sentence-146">Good stuff.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="141">그리고 저는 그들이 왜 2점 전환을 하고 있는지에 대해 얘기하고 싶다는 생각이 들었습니다.</span> <span class="tsentence" data-sentence="142">그리고 난 상관없어</span> <span class="tsentence" data-sentence="143">내가 거기 있다면, 린세이, 우리 둘은 모두 경기를 지켜보는 동안 대화를 할 수 있을거야.</span> <span class="tsentence" data-sentence="144">확실해</span> <span class="tsentence" data-sentence="145">- 알았어</span> <span class="tsentence" data-sentence="146">좋은 물건이야</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="502.540" data-end="507.004" id="sentence-147">So another example is I live in a neighborhood where there are plenty of parks.</span> <span class="sentence" data-start="507.004" data-end="509.546" id="sentence-148">A lot of people want that in their lifestyle.</span> <span class="sentence" data-start="509.546" data-end="511.354" id="sentence-149">They want places to move around.</span> <span class="sentence" data-start="511.354" data-end="511.919" id="sentence-150">What else?</span> <span class="sentence" data-start="511.919" data-end="521.467" id="sentence-151">That&#x27;s just a great way to add more information about the neighborhood, adding that relative clause or I prefer working in an office where people can collaborate easily.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="147">또 다른 예로 저는 많은 공원이 있는 이웃에 살고 있습니다.</span> <span class="tsentence" data-sentence="148">많은 사람들이 그들의 라이프스타일에 그런 것을 원합니다.</span> <span class="tsentence" data-sentence="149">그들은 움직일 수 있는 장소를 원합니다.</span> <span class="tsentence" data-sentence="150">또 뭐야?</span> <span class="tsentence" data-sentence="151">이웃에 대한 더 많은 정보를 추가하는 좋은 방법입니다. 상대적인 조항을 추가하거나 사람들이 쉽게 협업할 수 있는 사무실에서 일하는 것을 선호합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="521.467" data-end="529.772" id="sentence-152">So for each of these, you see that relative clause that begins with where is always providing more information about the place that has been named.</span> <span class="sentence" data-start="529.772" data-end="533.840" id="sentence-153">You can think of where as meaning the same as like in which or at which.</span> <span class="sentence" data-start="534.560" data-end="535.862" id="sentence-154">In which or at which.</span> <span class="sentence" data-start="535.862" data-end="537.598" id="sentence-155">That&#x27;s good to keep in mind.</span> <span class="sentence" data-start="537.598" data-end="541.628" id="sentence-156">Could we actually say in which or at which or does that not work?</span> <span class="sentence" data-start="541.628" data-end="544.604" id="sentence-157">Yeah, you could, but it would sound very formal.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="152">각각의 경우, 어디서 시작되는 상대적인 문항은 항상 이름이 붙은 장소에 대한 더 많은 정보를 제공합니다.</span> <span class="tsentence" data-sentence="153">어떤 의미와 어떤 의미에 해당하는 것을 생각해 볼 수 있습니다.</span> <span class="tsentence" data-sentence="154">어느 쪽이나 어느 쪽?</span> <span class="tsentence" data-sentence="155">기억해야 할 게 좋죠.</span> <span class="tsentence" data-sentence="156">실제로 어떤 곳이나 어떤 곳에서는 작동하지 않는지 말할 수 있을까요?</span> <span class="tsentence" data-sentence="157">그래, 할 수 있겠지만 아주 정식으로 들릴 겁니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="544.604" data-end="548.572" id="sentence-158">In conversational English, we&#x27;ll always replace this with where.</span> <span class="sentence" data-start="548.572" data-end="550.246" id="sentence-159">You might see this written.</span> <span class="sentence" data-start="550.246" data-end="554.400" id="sentence-160">A place in which people collaborate or at which people collaborate.</span> <span class="sentence" data-start="554.400" data-end="556.880" id="sentence-161">It&#x27;s a much more formal way of speaking.</span> <span class="sentence" data-start="558.240" data-end="562.074" id="sentence-162">For example, you could say I go to a gym where I can work out.</span> <span class="sentence" data-start="562.074" data-end="568.320" id="sentence-163">And if we use those more formal ways of saying this, you&#x27;d say I go to a gym in which I can work out.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="158">대화용 영어에서는 항상 &#x27;Where&#x27;로 대체합니다.</span> <span class="tsentence" data-sentence="159">이 글은 보실 수 있습니다.</span> <span class="tsentence" data-sentence="160">사람들이 협업하거나 협업하는 장소입니다.</span> <span class="tsentence" data-sentence="161">좀 더 공식적인 표현이죠.</span> <span class="tsentence" data-sentence="162">예를 들어, 제가 운동장을 다니는다고 말할 수도 있습니다.</span> <span class="tsentence" data-sentence="163">이런 공식적인 표현을 하면 제가 운동할 수 있는 체육관으로 가는 것 같습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="571.040" data-end="576.394" id="sentence-164">Sounds strange because talking about where you go to the gym is such an informal conversation, right?</span> <span class="sentence" data-start="576.394" data-end="577.984" id="sentence-165">But you might hear it at work.</span> <span class="sentence" data-start="577.984" data-end="582.066" id="sentence-166">You might hear it when people are trying to speak more formally a little bit.</span> <span class="sentence" data-start="582.066" data-end="585.140" id="sentence-167">Then you might hear someone say in which instead of where.</span> <span class="sentence" data-start="585.140" data-end="588.553" id="sentence-168">Yeah, but a lot of times on this show, we talk about connection.</span> <span class="sentence" data-start="588.553" data-end="589.940" id="sentence-169">That&#x27;s what we care about.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="164">이상하게 들리는데, 체육관으로 가는 곳에 대해 얘기하는 것은 비공식적인 대화이기 때문이죠.</span> <span class="tsentence" data-sentence="165">하지만 직장에서 들릴 수도 있습니다.</span> <span class="tsentence" data-sentence="166">사람들이 좀 더 공식적으로 이야기하려고 할 때 들을 수 있습니다.</span> <span class="tsentence" data-sentence="167">그러면 누가 어디서요?라고 말할 수 있습니다.</span> <span class="tsentence" data-sentence="168">예, 하지만 이 쇼에서 우리는 연결에 대해 자주 이야기합니다.</span> <span class="tsentence" data-sentence="169">그게 우리가 신경쓰는 거야</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="589.940" data-end="593.033" id="sentence-170">And Aubrey, you&#x27;ve mentioned before the wall of formality.</span> <span class="sentence" data-start="593.033" data-end="596.927" id="sentence-171">Often we want to break down the wall of formality through English, right?</span> <span class="sentence" data-start="596.927" data-end="605.513" id="sentence-172">So don&#x27;t put up that wall by using more formal structures unless you have to, like in a job interview or a presentation where you want to up level how you sound.</span> <span class="sentence" data-start="605.513" data-end="606.100" id="sentence-173">Good point.</span> <span class="sentence" data-start="606.100" data-end="610.260" id="sentence-174">In which and at which are like bricks where you&#x27;re adding to that wall, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="170">그리고 오브리, 형식주의의 벽 앞에서 언급했잖아</span> <span class="tsentence" data-sentence="171">우리는 종종 영어를 통해 형식주의의 벽을 무너뜨리고 싶어합니다.</span> <span class="tsentence" data-sentence="172">그래서 더 정식적인 구조를 사용하여 벽을 짓지 마십시오. 만약 당신이 해야 할 일이 없다면, 예를 들어 취업 면접이나 프레젠테이션에서 자신의 소리를 높이고 싶어하는 경우입니다.</span> <span class="tsentence" data-sentence="173">좋은 점입니다.</span> <span class="tsentence" data-sentence="174">어떤 벽에 벽돌이 들어있는지, 맞죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="610.260" data-end="611.540" id="sentence-175">Don&#x27;t add another brick.</span> <span class="sentence" data-start="612.900" data-end="615.495" id="sentence-176">But let&#x27;s talk about when we do use which.</span> <span class="sentence" data-start="615.495" data-end="617.039" id="sentence-177">This is different, right?</span> <span class="sentence" data-start="617.039" data-end="622.722" id="sentence-178">This is when we want to describe a thing or add information about a noun that&#x27;s not a place.</span> <span class="sentence" data-start="622.722" data-end="627.294" id="sentence-179">So for example, I bought some headphones which block out background noise.</span> <span class="sentence" data-start="627.294" data-end="633.780" id="sentence-180">So these headphones, I&#x27;m giving more information about the noun, about the headphones, something they do.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="175">다른 벽돌을 추가하지 말아요.</span> <span class="tsentence" data-sentence="176">하지만 우리가 언제 어떤 것을 사용하는지에 대해 이야기합시다.</span> <span class="tsentence" data-sentence="177">이건 달라요?</span> <span class="tsentence" data-sentence="178">이것은 우리가 무언가를 묘사하거나 장소가 아닌 명목에 대한 정보를 추가하고자 할 때입니다.</span> <span class="tsentence" data-sentence="179">예를 들어, 배경 소음을 차단하는 헤드폰을 샀습니다.</span> <span class="tsentence" data-sentence="180">그래서 이 헤드폰들은 명목에 대한 더 많은 정보를 제공하고 있습니다. 헤드 폰에 관한 것입니다. 그들이 하는 일이죠.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="635.140" data-end="639.110" id="sentence-181">Or I enjoy listening to podcasts which focus on language learning, right?</span> <span class="sentence" data-start="639.110" data-end="640.361" id="sentence-182">That&#x27;s another example.</span> <span class="sentence" data-start="640.361" data-end="642.481" id="sentence-183">Do you have any other examples, Aubrey?</span> <span class="sentence" data-start="642.481" data-end="646.669" id="sentence-184">You could say, oh, I have a new phone, which has a much better camera, right?</span> <span class="sentence" data-start="646.669" data-end="651.237" id="sentence-185">So for all of these, we&#x27;re giving more information about that noun, about the thing.</span> <span class="sentence" data-start="651.237" data-end="655.642" id="sentence-186">Or you could say I bought a tablet which is really convenient when I&#x27;m traveling.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="181">아니면 언어 학습에 초점을 맞춘 팟캐스트를 듣는 것을 좋아합니다.</span> <span class="tsentence" data-sentence="182">그건 또 다른 예입니다.</span> <span class="tsentence" data-sentence="183">다른 예가 있나요?</span> <span class="tsentence" data-sentence="184">여러분은 이렇게 말할 수 있습니다. &quot;나는 새로운 휴대폰을 가지고 있고, 훨씬 더 좋은 카메라를 가지고 있어요.</span> <span class="tsentence" data-sentence="185">그래서 이 모든 것에 대해, 우리는 그 명목에 대한 더 많은 정보를 제공하고 있습니다.</span> <span class="tsentence" data-sentence="186">아니면 제가 태블릿을 샀다고 말할 수도 있습니다. 여행할 때 매우 편리합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="655.642" data-end="655.913" id="sentence-187">Okay.</span> <span class="sentence" data-start="655.913" data-end="658.850" id="sentence-188">Do you have a tablet that you use on a plane, Lindsay?</span> <span class="sentence" data-start="659.490" data-end="661.267" id="sentence-189">Yeah, I have a little iPad.</span> <span class="sentence" data-start="661.267" data-end="663.570" id="sentence-190">I guess that qualifies as a tablet.</span> <span class="sentence" data-start="663.570" data-end="664.761" id="sentence-191">Well, yes, that&#x27;s funny.</span> <span class="sentence" data-start="664.761" data-end="673.991" id="sentence-192">People who are like iPhone users, iPad users, we get this thing where we think they&#x27;re all called iPads and iPhones and then Android users are just rolling their eyes like it&#x27;s a tablet.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="187">- 알았어</span> <span class="tsentence" data-sentence="188">비행기에서 사용하는 태블릿이 있나요?</span> <span class="tsentence" data-sentence="189">네, 아이패드도 있어요.</span> <span class="tsentence" data-sentence="190">그건 태블릿이라고 할 수 있겠네요</span> <span class="tsentence" data-sentence="191">그래, 재밌네</span> <span class="tsentence" data-sentence="192">아이폰 사용자와 아이패드 사용자 같은 사람들은 아이패드와 아이폰이라고 부르는 것을 알고 있습니다. 그리고 안드로이드 사용자는 태블릿처럼 눈을 돌리고 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="673.991" data-end="677.514" id="sentence-193">Oh, I meant to tell you that because I was on a plane over the weekend.</span> <span class="sentence" data-start="677.514" data-end="679.797" id="sentence-194">You had recommended that show Pluribus, right?</span> <span class="sentence" data-start="679.797" data-end="680.243" id="sentence-195">Pluribus.</span> <span class="sentence" data-start="680.243" data-end="681.484" id="sentence-196">Oh, so I got to watch it.</span> <span class="sentence" data-start="681.484" data-end="682.129" id="sentence-197">I started it.</span> <span class="sentence" data-start="682.129" data-end="684.610" id="sentence-198">I was like, wait, I think Aubrey recommended this.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="193">주말 비행기에 탑승했기 때문이었죠.</span> <span class="tsentence" data-sentence="194">Pluribus 쇼를 추천했잖아?</span> <span class="tsentence" data-sentence="195">다름없다.</span> <span class="tsentence" data-sentence="196">오, 그래서 지켜봐야겠어.</span> <span class="tsentence" data-sentence="197">내가 시작했어</span> <span class="tsentence" data-sentence="198">아우브리가 추천한 것 같아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="684.610" data-end="686.138" id="sentence-199">And so I started watching it.</span> <span class="sentence" data-start="686.138" data-end="687.508" id="sentence-200">It&#x27;s very dramatic so far.</span> <span class="sentence" data-start="687.508" data-end="688.298" id="sentence-201">I am liking it.</span> <span class="sentence" data-start="688.298" data-end="688.930" id="sentence-202">I&#x27;m into it.</span> <span class="sentence" data-start="688.930" data-end="694.050" id="sentence-203">I am obsessed and it was greenlit for a second season which just started filming.</span> <span class="sentence" data-start="695.010" data-end="697.251" id="sentence-204">Lindsay, as soon as you&#x27;re done, call me.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="199">그래서 저는 그것을 보기 시작했습니다.</span> <span class="tsentence" data-sentence="200">지금까지 매우 극적이었습니다.</span> <span class="tsentence" data-sentence="201">좋아해요</span> <span class="tsentence" data-sentence="202">내가 좋아해</span> <span class="tsentence" data-sentence="203">저는 망설이고, 이제 막 촬영을 시작한 두 번째 시즌에 대한 초록색 조명을 받았습니다.</span> <span class="tsentence" data-sentence="204">랜디스, 끝나면 전화해</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="697.251" data-end="698.563" id="sentence-205">I want to talk about it.</span> <span class="sentence" data-start="698.563" data-end="701.132" id="sentence-206">I don&#x27;t want to spoil anything, but I loved it.</span> <span class="sentence" data-start="701.132" data-end="705.832" id="sentence-207">There were so many things that I found extremely fascinating and it was very gripping.</span> <span class="sentence" data-start="705.832" data-end="712.610" id="sentence-208">So everyone who watches it, I&#x27;m like, now I want to talk to you, but until you see the whole season, we can&#x27;t talk about it.</span> <span class="sentence" data-start="712.610" data-end="713.961" id="sentence-209">Okay, we&#x27;ll talk about it later.</span> <span class="sentence" data-start="713.961" data-end="714.890" id="sentence-210">But yeah, I&#x27;m into it.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="205">얘기하고 싶어요</span> <span class="tsentence" data-sentence="206">아무 것도 망치고 싶지 않지만 좋아했어요</span> <span class="tsentence" data-sentence="207">제가 매우 매혹적인 것을 발견한 많은 것들이 있었습니다. 그리고 그것은 매우 흥미롭습니다.</span> <span class="tsentence" data-sentence="208">그래서 모든 관람객들은 지금 얘기하고 싶지만 시즌이 끝날 때까지 얘기할 수 없습니다.</span> <span class="tsentence" data-sentence="209">좋아, 나중에 얘기해</span> <span class="tsentence" data-sentence="210">하지만 그래, 좋아해요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="714.890" data-end="715.650" id="sentence-211">I&#x27;m super into it.</span> <span class="sentence" data-start="715.650" data-end="717.399" id="sentence-212">Highly recommend.</span> <span class="sentence" data-start="717.399" data-end="719.149" id="sentence-213">I love that show.</span> <span class="sentence" data-start="719.149" data-end="720.487" id="sentence-214">Picture this.</span> <span class="sentence" data-start="720.487" data-end="723.780" id="sentence-215">You&#x27;re part of the conversation.</span> <span class="sentence" data-start="723.780" data-end="726.120" id="sentence-216">Someone jumps in with a fast comment.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="211">정말 좋아해요</span> <span class="tsentence" data-sentence="212">매우 추천합니다.</span> <span class="tsentence" data-sentence="213">난 그 쇼를 사랑해요</span> <span class="tsentence" data-sentence="214">상상해 보세요.</span> <span class="tsentence" data-sentence="215">당신은 대화의 일부입니다.</span> <span class="tsentence" data-sentence="216">누군가는 빠른 댓글로 뛰어들어요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="726.120" data-end="730.421" id="sentence-217">Everyone reacts, but you&#x27;re left behind, still processing the words.</span> <span class="sentence" data-start="730.421" data-end="733.140" id="sentence-218">It&#x27;s not that you don&#x27;t understand English.</span> <span class="sentence" data-start="733.140" data-end="737.639" id="sentence-219">It&#x27;s that real conversations don&#x27;t slow down for you.</span> <span class="sentence" data-start="737.639" data-end="741.205" id="sentence-220">Slang, speed, tone, it all stacks up fast.</span> <span class="sentence" data-start="741.205" data-end="749.610" id="sentence-221">The good news, these are trainable skills if you know your English level and what to do to move up.</span> <span class="sentence" data-start="749.610" data-end="757.420" id="sentence-222">Start by taking our free two-minute fluency quiz to find out exactly what your level is now.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="217">모든 사람이 반응하지만 당신은 여전히 단어를 처리하고 있습니다.</span> <span class="tsentence" data-sentence="218">당신이 영어를 이해하지 못하는 것은 아닙니다.</span> <span class="tsentence" data-sentence="219">진짜 대화가 느려지지 않는다는 겁니다.</span> <span class="tsentence" data-sentence="220">슬랭크, 속도, 음색은 모두 빠르게 쌓이게 됩니다.</span> <span class="tsentence" data-sentence="221">좋은 소식은, 여러분이 영어를 잘 알고 있고, 앞으로 나아가기 위해 무엇을 해야 하는지 알 수 있는 훈련능력입니다.</span> <span class="tsentence" data-sentence="222">2분짜리 무료 유창성 퀴즈를 통해 시작해 지금 당신의 레벨이 정확히 무엇인지 알아내세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="757.420" data-end="761.155" id="sentence-223">Go to allersenglish.com slash fluency score.</span> <span class="sentence" data-start="761.155" data-end="765.825" id="sentence-224">That&#x27;s allersenglish.com slash F-L-U-E-N-C-Y-S-C-O-R-E.</span> <span class="sentence" data-start="765.825" data-end="773.211" id="sentence-225">We just went into some real natural conversation there, guys, to show you real English.</span> <span class="sentence" data-start="773.211" data-end="777.710" id="sentence-226">This is what we&#x27;re here for on Allers English, right?</span> <span class="sentence" data-start="777.710" data-end="778.057" id="sentence-227">Yeah.</span> <span class="sentence" data-start="778.057" data-end="780.969" id="sentence-228">We also want to share something else here.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="223">Allersenglish.com에 가서 유창성 점수를 줄이세요.</span> <span class="tsentence" data-sentence="224">알레르엔글리쉬닷컴 Slash F-L-U-E-NC-Y-S-C-O-R-E입니다.</span> <span class="tsentence" data-sentence="225">진짜 영어를 보여주기 위해 자연스러운 대화를 나누었습니다.</span> <span class="tsentence" data-sentence="226">우리가 알러스 영어에서 온 이유가 여기에 있지 않나요?</span> <span class="tsentence" data-sentence="227">- 그래요</span> <span class="tsentence" data-sentence="228">우리는 또 다른 것을 공유하고 싶습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="780.969" data-end="786.238" id="sentence-229">So you can also use which to comment on an entire proceeding idea or action.</span> <span class="sentence" data-start="786.238" data-end="788.110" id="sentence-230">So it&#x27;s named, it&#x27;s stated.</span> <span class="sentence" data-start="788.110" data-end="789.352" id="sentence-231">So here&#x27;s an example.</span> <span class="sentence" data-start="789.352" data-end="794.676" id="sentence-232">I listen to English podcasts every day, which helps me improve my listening skills, right?</span> <span class="sentence" data-start="794.676" data-end="796.273" id="sentence-233">So we have this whole idea.</span> <span class="sentence" data-start="796.273" data-end="797.870" id="sentence-234">It&#x27;s an independent clause.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="229">그래서 여러분은 또한 어떤 아이디어나 행동에 대해 논평을 할 수도 있습니다.</span> <span class="tsentence" data-sentence="230">그래서 이름이 붙여져 있고, 명시되어 있습니다.</span> <span class="tsentence" data-sentence="231">예를 들어보죠.</span> <span class="tsentence" data-sentence="232">저는 매일 영어 팟캐스트를 듣습니다. 그 덕분에 제 청취 능력을 향상시킬 수 있습니다.</span> <span class="tsentence" data-sentence="233">그래서 우리는 이 모든 아이디어를 가지고 있습니다.</span> <span class="tsentence" data-sentence="234">그것은 독립적인 조항입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="797.870" data-end="803.824" id="sentence-235">And then we&#x27;re using which we&#x27;re adding a relative clause to add more information about that whole idea.</span> <span class="sentence" data-start="803.824" data-end="804.111" id="sentence-236">Yeah.</span> <span class="sentence" data-start="804.111" data-end="808.290" id="sentence-237">So we&#x27;re just, so we&#x27;re linking together kind of two separate ideas here.</span> <span class="sentence" data-start="808.290" data-end="811.770" id="sentence-238">I usually walk to work, which gives me more time to relax.</span> <span class="sentence" data-start="811.770" data-end="813.990" id="sentence-239">You could say I usually walk to work.</span> <span class="sentence" data-start="813.990" data-end="815.850" id="sentence-240">It gives me more time to relax.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="235">그리고 우리는 그 아이디어에 대한 더 많은 정보를 추가하기 위해 상대적인 문장을 추가합니다.</span> <span class="tsentence" data-sentence="236">- 그래요</span> <span class="tsentence" data-sentence="237">그래서 우리는 단지, 그래서 우리는 서로 다른 두 가지 아이디어를 연결하고 있습니다.</span> <span class="tsentence" data-sentence="238">저는 보통 걸어서 일하러 가는데, 쉬는 시간이 더 많죠.</span> <span class="tsentence" data-sentence="239">저는 보통 걸어서 일하러 갑니다.</span> <span class="tsentence" data-sentence="240">좀 더 쉬게 해줘요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="815.850" data-end="818.610" id="sentence-241">But again, here we&#x27;re getting very disjointed.</span> <span class="sentence" data-start="818.610" data-end="819.447" id="sentence-242">We&#x27;re not flowing.</span> <span class="sentence" data-start="819.447" data-end="821.075" id="sentence-243">Our ideas are not flowing together.</span> <span class="sentence" data-start="821.075" data-end="822.610" id="sentence-244">They should relate to each other.</span> <span class="sentence" data-start="822.610" data-end="822.941" id="sentence-245">Right.</span> <span class="sentence" data-start="822.941" data-end="827.965" id="sentence-246">This ties it together and makes it flow just like any conjunction or relative pronoun does.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="241">하지만 다시 말하지만, 여기서 우리는 매우 분해되고 있습니다.</span> <span class="tsentence" data-sentence="242">우리는 흐르지 않습니다.</span> <span class="tsentence" data-sentence="243">우리의 아이디어는 함께 흐르지 않습니다.</span> <span class="tsentence" data-sentence="244">그들은 서로 관계를 맺어야 합니다.</span> <span class="tsentence" data-sentence="245">네, 맞아요</span> <span class="tsentence" data-sentence="246">이것은 그것을 하나로 묶고 모든 합성이나 상대적 대명사처럼 흐르게 합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="827.965" data-end="832.050" id="sentence-247">Or I started reading more books, which has helped me expand my vocabulary.</span> <span class="sentence" data-start="832.050" data-end="840.370" id="sentence-248">This is, it&#x27;s subtle, but it is a more elevated way of speaking, a smooth that just flows more easily when you use these relative clauses.</span> <span class="sentence" data-start="840.370" data-end="843.142" id="sentence-249">Well, it&#x27;s more elevated and it&#x27;s also more real.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="247">아니면 더 많은 책을 읽기 시작했고, 이는 내 어휘를 확장시키는 데 도움이 되었습니다.</span> <span class="tsentence" data-sentence="248">이것은 미묘하지만, 더 높은 표현 방식입니다. 상대적인 문장을 사용할 때 더 쉽게 흐르는 부드러운 표현입니다.</span> <span class="tsentence" data-sentence="249">그것은 더 높고 또한 더 현실적입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="843.142" data-end="855.755" id="sentence-250">And the reason I know that is because we talked to, like I said, we talked about it a lot in the Connected Communicator course, because it came up a lot in these natural interviews that I did on the show, or for the course.</span> <span class="sentence" data-start="855.755" data-end="860.336" id="sentence-251">And so we were often dissecting the use of these relative clauses in that course.</span> <span class="sentence" data-start="860.336" data-end="861.241" id="sentence-252">So there you go.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="250">제가 알고 있는 이유는 제가 말했듯이 연결된 커뮤니케이터 강좌에서 많은 이야기를 했기 때문입니다. 제가 예능 프로그램이나 강좌에 했던 자연스러운 인터뷰에서 많이 언급되었기 때문이죠.</span> <span class="tsentence" data-sentence="251">그래서 우리는 종종 그 과정에서 이러한 상대적인 조항의 사용을 분석했습니다.</span> <span class="tsentence" data-sentence="252">자, 그래요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="861.241" data-end="866.898" id="sentence-253">It&#x27;s really used constantly in real native conversations, because even spoken English is not choppy.</span> <span class="sentence" data-start="866.898" data-end="867.407" id="sentence-254">It flows.</span> <span class="sentence" data-start="867.407" data-end="871.253" id="sentence-255">We use these relative pronouns to connect ideas together constantly.</span> <span class="sentence" data-start="871.253" data-end="874.590" id="sentence-256">And so you sound more natural and native when you use them.</span> <span class="sentence" data-start="874.590" data-end="874.862" id="sentence-257">Yes.</span> <span class="sentence" data-start="874.862" data-end="879.900" id="sentence-258">Okay, Aubrey, we&#x27;re back from break and we have a little bonus piece here.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="253">실제 네이티브 대화에서 자주 사용되는데, 영어로도 화제가 되지 않기 때문입니다.</span> <span class="tsentence" data-sentence="254">흐르고 있습니다.</span> <span class="tsentence" data-sentence="255">우리는 이러한 상대적 대명사들을 끊임없이 아이디어를 연결하기 위해 사용합니다.</span> <span class="tsentence" data-sentence="256">그래서 당신이 그것들을 사용할 때 더 자연스럽고 원천적으로 들립니다.</span> <span class="tsentence" data-sentence="257">- 그래요</span> <span class="tsentence" data-sentence="258">오브리, 휴식에서 돌아왔고 작은 보너스 조각이 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="879.900" data-end="881.151" id="sentence-259">Aubrey, what is it?</span> <span class="sentence" data-start="881.151" data-end="881.678" id="sentence-260">Exactly.</span> <span class="sentence" data-start="881.678" data-end="886.286" id="sentence-261">We just want to share that where doesn&#x27;t have to be describing places.</span> <span class="sentence" data-start="886.286" data-end="888.591" id="sentence-262">It can also be used for situations.</span> <span class="sentence" data-start="888.591" data-end="890.500" id="sentence-263">So let&#x27;s give a few examples.</span> <span class="sentence" data-start="890.500" data-end="892.673" id="sentence-264">These are specific chunks, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="259">오브리, 무슨 일이야?</span> <span class="tsentence" data-sentence="260">- 맞아요</span> <span class="tsentence" data-sentence="261">우리는 단지 장소를 설명할 필요가 없는 곳을 공유하고 싶습니다.</span> <span class="tsentence" data-sentence="262">또한 상황에도 사용될 수 있습니다.</span> <span class="tsentence" data-sentence="263">몇 가지 예를 들어 보겠습니다.</span> <span class="tsentence" data-sentence="264">이건 특정 조각이죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="892.673" data-end="901.100" id="sentence-265">For example, a situation where a case where a point where a stage where for example, we got to a point where nobody was talking.</span> <span class="sentence" data-start="901.100" data-end="903.398" id="sentence-266">So this is not describing a place.</span> <span class="sentence" data-start="903.398" data-end="906.980" id="sentence-267">This is a chunk that is used to describe a situation.</span> <span class="sentence" data-start="906.980" data-end="907.326" id="sentence-268">Yeah.</span> <span class="sentence" data-start="907.326" data-end="910.990" id="sentence-269">So talking about something really progressing, right?</span> <span class="sentence" data-start="910.990" data-end="917.420" id="sentence-270">Got to a point where X, Y, Z was happening, or it&#x27;s a situation where you just have to laugh.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="265">예를 들어, 어떤 상황에서는 아무도 이야기하지 않는 단계에 도달했습니다.</span> <span class="tsentence" data-sentence="266">그래서 이것은 장소를 묘사하는 것이 아닙니다.</span> <span class="tsentence" data-sentence="267">이것은 상황을 설명하는 데 사용되는 조각입니다.</span> <span class="tsentence" data-sentence="268">- 그래요</span> <span class="tsentence" data-sentence="269">정말 발전하고 있는 것에 대해 말씀드렸죠?</span> <span class="tsentence" data-sentence="270">X, Y, Z가 일어나는 지점에 이르렀습니다. 아니면 그냥 웃어야 할 상황이죠.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="917.420" data-end="917.915" id="sentence-271">Exactly.</span> <span class="sentence" data-start="917.915" data-end="918.225" id="sentence-272">Yeah.</span> <span class="sentence" data-start="918.225" data-end="923.861" id="sentence-273">And a little note here is if it&#x27;s for time, then you would use when in the same way, right?</span> <span class="sentence" data-start="923.861" data-end="925.781" id="sentence-274">The day when we met, not where.</span> <span class="sentence" data-start="925.781" data-end="940.521" id="sentence-275">And then informal writing, as we mentioned, we would use in which, but it&#x27;s really interesting how we just wanted to kind of share this caveat because every time you see where in a sentence, it&#x27;s not always going to be describing a place.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="271">- 맞아요</span> <span class="tsentence" data-sentence="272">- 그래요</span> <span class="tsentence" data-sentence="273">이 작은 메모는 시간을 위해서라면, 같은 방식으로 언제를 사용하겠죠?</span> <span class="tsentence" data-sentence="274">우리가 만났던 날, 어디가 아니라</span> <span class="tsentence" data-sentence="275">그리고 우리가 언급했듯이 비공식적인 글쓰기에서는 어떤 것을 사용하겠지만, 이 경고를 공유하고 싶다는 것은 정말 흥미롭습니다. 왜냐하면 문장의 어느 부분을 볼 때마다 항상 장소를 설명하는 것이 아니기 때문입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="940.521" data-end="948.820" id="sentence-276">There are specific chunks in English where we use it collocated with a word like a situation where, and it&#x27;s not about a place at all.</span> <span class="sentence" data-start="948.820" data-end="949.065" id="sentence-277">Yeah.</span> <span class="sentence" data-start="949.065" data-end="957.058" id="sentence-278">And we&#x27;ll come back in a bit to talk about why this really matters for connection, but we do have a role play to recap everything we&#x27;ve talked about today, Aubrey.</span> <span class="sentence" data-start="957.058" data-end="958.186" id="sentence-279">Should we dive into it?</span> <span class="sentence" data-start="958.186" data-end="958.774" id="sentence-280">Let&#x27;s do it.</span> <span class="sentence" data-start="958.774" data-end="961.520" id="sentence-281">You and I are friends looking at old travel photos here.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="276">영어에는 특정 부분들이 있는데요, 여기서 우리가 사용하는 단어들은 어떤 상황이나 어떤 장소에 관한 것이 아닙니다.</span> <span class="tsentence" data-sentence="277">- 그래요</span> <span class="tsentence" data-sentence="278">그리고 우리는 왜 이것이 정말로 연결에 중요한지에 대해 이야기하기 위해 잠시 후에 다시 돌아올 것입니다. 하지만 우리가 오늘 얘기한 모든 것을 복제하는 역할이 있습니다.</span> <span class="tsentence" data-sentence="279">들어가야 할까요?</span> <span class="tsentence" data-sentence="280">해보자</span> <span class="tsentence" data-sentence="281">우리 둘은 오래된 여행 사진을 보고 있는 친구야.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="961.520" data-end="962.323" id="sentence-282">This is fun.</span> <span class="sentence" data-start="962.323" data-end="963.528" id="sentence-283">I love doing that.</span> <span class="sentence" data-start="963.528" data-end="964.197" id="sentence-284">All right.</span> <span class="sentence" data-start="964.197" data-end="964.933" id="sentence-285">Here we go.</span> <span class="sentence" data-start="964.933" data-end="968.346" id="sentence-286">Oh, look, this is the beach where we got sunburned.</span> <span class="sentence" data-start="968.346" data-end="971.759" id="sentence-287">And that&#x27;s the hotel which had no air conditioning.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="282">재미있어요</span> <span class="tsentence" data-sentence="283">그렇게 하는 걸 좋아해요.</span> <span class="tsentence" data-sentence="284">- 알았어</span> <span class="tsentence" data-sentence="285">이제 시작해</span> <span class="tsentence" data-sentence="286">이 해변에서 햇볕을 탔어요</span> <span class="tsentence" data-sentence="287">그리고 그 호텔에는 에어컨이 없었습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="971.759" data-end="972.830" id="sentence-288">Don&#x27;t remind me.</span> <span class="sentence" data-start="972.830" data-end="976.336" id="sentence-289">Remember the taco place we ate there every night?</span> <span class="sentence" data-start="976.336" data-end="977.409" id="sentence-290">It was so good.</span> <span class="sentence" data-start="977.409" data-end="980.987" id="sentence-291">We got to a point where the waiter knew our order.</span> <span class="sentence" data-start="980.987" data-end="982.203" id="sentence-292">Trip was perfect.</span> <span class="sentence" data-start="982.203" data-end="986.711" id="sentence-293">Lisbon, which I&#x27;d never visited before is now my favorite city.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="288">기억하지 말아요</span> <span class="tsentence" data-sentence="289">우리가 매일 저녁 먹던 타코 가게 기억나?</span> <span class="tsentence" data-sentence="290">너무 좋았어요</span> <span class="tsentence" data-sentence="291">우리는 웨이터가 우리의 주문을 알고 있는 지점에 도달했습니다.</span> <span class="tsentence" data-sentence="292">여행은 완벽했다.</span> <span class="tsentence" data-sentence="293">제가 이전에 방문한 리스본은 이제 제가 가장 좋아하는 도시입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="986.711" data-end="987.069" id="sentence-294">Same.</span> <span class="sentence" data-start="987.069" data-end="990.360" id="sentence-295">Let&#x27;s find a city where we can go next summer.</span> <span class="sentence" data-start="990.360" data-end="990.718" id="sentence-296">Deal.</span> <span class="sentence" data-start="990.718" data-end="993.580" id="sentence-297">Somewhere with air conditioning, please.</span> <span class="sentence" data-start="993.580" data-end="993.946" id="sentence-298">Agreed.</span> <span class="sentence" data-start="993.946" data-end="994.522" id="sentence-299">Yeah, nice.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="294">나도 마찬가지야.</span> <span class="tsentence" data-sentence="295">다음 여름에 갈 수 있는 도시를 찾아보자.</span> <span class="tsentence" data-sentence="296">협상해</span> <span class="tsentence" data-sentence="297">에어컨을 갖춘 곳이 있어</span> <span class="tsentence" data-sentence="298">동의합니다.</span> <span class="tsentence" data-sentence="299">예, 멋지네요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="994.522" data-end="997.034" id="sentence-300">Do you do that, Aubrey, or are you against that?</span> <span class="sentence" data-start="997.034" data-end="1004.413" id="sentence-301">If you travel and you find just a little gem, would you go back there again and again, or would you every night try to go find something new?</span> <span class="sentence" data-start="1004.413" data-end="1005.982" id="sentence-302">What kind of traveler are you?</span> <span class="sentence" data-start="1005.982" data-end="1007.762" id="sentence-303">I&#x27;m the find something new person.</span> <span class="sentence" data-start="1007.762" data-end="1008.023" id="sentence-304">Yeah.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="300">아우브리, 그렇게 하지 않나요? 아니면 반대인가요?</span> <span class="tsentence" data-sentence="301">여행하고 작은 보석만 발견한다면, 다시 돌아다니겠습니까? 아니면 매일 밤 새로운 것을 찾으려 할까요?</span> <span class="tsentence" data-sentence="302">당신은 어떤 여행자입니까?</span> <span class="tsentence" data-sentence="303">저는 새로운 것을 발견하는 사람입니다.</span> <span class="tsentence" data-sentence="304">- 그래요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1008.023" data-end="1018.385" id="sentence-305">And then I have definitely had that situation where you look for something new, you&#x27;re disappointed, and you think we should have gone to the same place we went to last night because it was so good.</span> <span class="sentence" data-start="1018.385" data-end="1019.589" id="sentence-306">Yeah, I&#x27;m the same way.</span> <span class="sentence" data-start="1019.589" data-end="1024.403" id="sentence-307">I would push for something new just because you&#x27;re only there for maybe a week or something.</span> <span class="sentence" data-start="1024.403" data-end="1026.130" id="sentence-308">At home, I would want to go back.</span> <span class="sentence" data-start="1026.130" data-end="1026.450" id="sentence-309">Right.</span> <span class="sentence" data-start="1026.450" data-end="1026.876" id="sentence-310">Exactly.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="305">그리고 저는 분명히 새로운 것을 찾고, 실망하고, 우리가 어젯밤에 갔던 장소로 가야한다고 생각했던 상황을 겪었습니다. 왜냐하면 그것은 너무 좋기 때문입니다.</span> <span class="tsentence" data-sentence="306">그래, 나도 마찬가지야.</span> <span class="tsentence" data-sentence="307">당신이 한주일 정도만 있을 수 있기 때문에 새로운 것을 추진할 겁니다.</span> <span class="tsentence" data-sentence="308">집에 있으면 돌아가고 싶어요.</span> <span class="tsentence" data-sentence="309">네, 맞아요</span> <span class="tsentence" data-sentence="310">- 맞아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1026.876" data-end="1027.302" id="sentence-311">Exactly.</span> <span class="sentence" data-start="1027.302" data-end="1029.380" id="sentence-312">So let&#x27;s see what we used here, Aubrey.</span> <span class="sentence" data-start="1029.380" data-end="1031.778" id="sentence-313">What did you use first for a relative clause?</span> <span class="sentence" data-start="1031.778" data-end="1034.869" id="sentence-314">So I first said, this is the beach where we got sunburned.</span> <span class="sentence" data-start="1034.869" data-end="1039.398" id="sentence-315">So we have that relative clause beginning with where something happened at the beach.</span> <span class="sentence" data-start="1039.398" data-end="1043.554" id="sentence-316">We&#x27;re using this relative clause to provide more information about this place.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="311">- 맞아요</span> <span class="tsentence" data-sentence="312">그럼 여기서 무엇을 사용했는지 보자, 오브리.</span> <span class="tsentence" data-sentence="313">어떤 문장을 먼저 사용하셨나요?</span> <span class="tsentence" data-sentence="314">그래서 제가 먼저 말했죠. 이 해변은 우리가 햇볕을 탔던 곳이죠.</span> <span class="tsentence" data-sentence="315">그래서 우리는 해변에서 무슨 일이 일어났는지에 대한 상대적인 조항을 가지고 있습니다.</span> <span class="tsentence" data-sentence="316">우리는 이 상대적 조항을 사용하여 이 장소에 대한 더 많은 정보를 제공합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1043.554" data-end="1043.821" id="sentence-317">Yeah.</span> <span class="sentence" data-start="1043.821" data-end="1047.231" id="sentence-318">And then I said, that&#x27;s the hotel which had no air conditioning.</span> <span class="sentence" data-start="1047.231" data-end="1050.055" id="sentence-319">So now using which here for me feels a little formal.</span> <span class="sentence" data-start="1050.055" data-end="1051.441" id="sentence-320">I mean, what do you think?</span> <span class="sentence" data-start="1051.441" data-end="1052.826" id="sentence-321">Yeah, this is interesting.</span> <span class="sentence" data-start="1052.826" data-end="1055.703" id="sentence-322">We should definitely point this out in a conversation.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="317">- 그래요</span> <span class="tsentence" data-sentence="318">그리고 나서 제가 말했죠. 이 호텔은 에어컨이 없었어요.</span> <span class="tsentence" data-sentence="319">이제 제가 여기 사용하는 것은 좀 공식적인 느낌입니다.</span> <span class="tsentence" data-sentence="320">어떻게 생각하시나요?</span> <span class="tsentence" data-sentence="321">네, 흥미롭네요</span> <span class="tsentence" data-sentence="322">우리는 확실히 대화를 통해 이것을 지적해야 합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1055.703" data-end="1057.249" id="sentence-323">We&#x27;ll often say that instead.</span> <span class="sentence" data-start="1057.249" data-end="1061.085" id="sentence-324">Oh, that&#x27;s the hotel that had no air conditioning, which is interesting.</span> <span class="sentence" data-start="1061.085" data-end="1062.684" id="sentence-325">We have that right away again.</span> <span class="sentence" data-start="1062.684" data-end="1064.282" id="sentence-326">But yeah, that&#x27;s a good point.</span> <span class="sentence" data-start="1064.282" data-end="1068.545" id="sentence-327">And then why would we choose to use – I mean, this could be a different episode.</span> <span class="sentence" data-start="1068.545" data-end="1072.488" id="sentence-328">Guys, hit follow because I think this will have to be a different episode.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="323">우리는 종종 그 대신 그렇게 말할 것입니다.</span> <span class="tsentence" data-sentence="324">그 호텔에는 에어컨이 없었는데, 흥미롭죠.</span> <span class="tsentence" data-sentence="325">다시 한번 해봤습니다.</span> <span class="tsentence" data-sentence="326">하지만 그래, 그건 좋은 점입니다.</span> <span class="tsentence" data-sentence="327">그리고 왜 우리는 을 선택해야 할까요? 이것은 다른 에피소드일 수도 있습니다.</span> <span class="tsentence" data-sentence="328">Folks, follow를 클릭하세요. 왜냐하면 이것은 다른 에피소드가 될 거라고 생각하기 때문입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1072.488" data-end="1077.870" id="sentence-329">But just for a quick preview, I feel like I might lean towards which more often in formal situations.</span> <span class="sentence" data-start="1078.660" data-end="1078.935" id="sentence-330">Yes.</span> <span class="sentence" data-start="1078.935" data-end="1079.347" id="sentence-331">Right.</span> <span class="sentence" data-start="1079.347" data-end="1083.816" id="sentence-332">If you&#x27;re in a meeting, if you&#x27;re presenting, you would say this.</span> <span class="sentence" data-start="1083.816" data-end="1088.147" id="sentence-333">This is the project which is going to be prioritized right now.</span> <span class="sentence" data-start="1088.147" data-end="1092.272" id="sentence-334">It sounds like we&#x27;re trying to sound a little more polished.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="329">하지만 간략하게 미리 보시기 위해서, 저는 공식적인 상황에서는 좀 더 자주 그 쪽으로 기울일 수 있다고 생각합니다.</span> <span class="tsentence" data-sentence="330">- 그래요</span> <span class="tsentence" data-sentence="331">네, 맞아요</span> <span class="tsentence" data-sentence="332">만약 회의에 참석하고 발표를 하고 있다면 이렇게 말할 것입니다.</span> <span class="tsentence" data-sentence="333">이 프로젝트가 바로 지금 우선 순위가 될 것입니다.</span> <span class="tsentence" data-sentence="334">좀 더 세련된 소리를 내려고 하는 것 같습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1092.272" data-end="1096.740" id="sentence-335">Whereas in daily conversations, we&#x27;ll often replace it with that.</span> <span class="sentence" data-start="1096.740" data-end="1097.996" id="sentence-336">So definitely hit follow.</span> <span class="sentence" data-start="1097.996" data-end="1100.258" id="sentence-337">I think that should be the follow up episode.</span> <span class="sentence" data-start="1100.258" data-end="1102.520" id="sentence-338">When do we use which and when do we use that?</span> <span class="sentence" data-start="1102.520" data-end="1103.073" id="sentence-339">Great idea.</span> <span class="sentence" data-start="1103.073" data-end="1103.575" id="sentence-340">I love it.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="335">하지만 일상적인 대화에서는 그 말을 대체하는 경우가 많습니다.</span> <span class="tsentence" data-sentence="336">그래서 확실히 &quot;따라&quot;를 누르세요.</span> <span class="tsentence" data-sentence="337">그게 다음 에피소드가 될 것 같아요.</span> <span class="tsentence" data-sentence="338">우리는 언제 어떤 것을 사용하고, 언제 그것을 사용합니다?</span> <span class="tsentence" data-sentence="339">좋은 생각이야</span> <span class="tsentence" data-sentence="340">정말 사랑해요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1103.575" data-end="1104.480" id="sentence-341">Can&#x27;t wait for it.</span> <span class="sentence" data-start="1105.600" data-end="1106.282" id="sentence-342">All right.</span> <span class="sentence" data-start="1106.282" data-end="1112.151" id="sentence-343">And then you said – I reminded you of the taco place and then you said it was so good.</span> <span class="sentence" data-start="1112.151" data-end="1115.562" id="sentence-344">We got to a point where the waiter knew our order.</span> <span class="sentence" data-start="1115.562" data-end="1117.200" id="sentence-345">That felt natural to me.</span> <span class="sentence" data-start="1117.520" data-end="1117.977" id="sentence-346">Me too.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="341">기다릴 수 없어</span> <span class="tsentence" data-sentence="342">- 알았어</span> <span class="tsentence" data-sentence="343">그 다음엔 &quot;태코 가게를 떠올렸어&quot;라고 했더니 너무 좋다고 했지</span> <span class="tsentence" data-sentence="344">우리는 웨이터가 우리의 주문을 알고 있는 지점에 도달했습니다.</span> <span class="tsentence" data-sentence="345">그것은 나에게 자연스러운 느낌이었습니다.</span> <span class="tsentence" data-sentence="346">나도 그랬어</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1117.977" data-end="1124.960" id="sentence-347">And yeah, this is important to point out when you see where here, for example, it&#x27;s not describing a place.</span> <span class="sentence" data-start="1124.960" data-end="1126.461" id="sentence-348">This is a chunk, right?</span> <span class="sentence" data-start="1126.461" data-end="1132.270" id="sentence-349">A point where, a situation where, and that will be used together to describe a situation.</span> <span class="sentence" data-start="1132.270" data-end="1132.549" id="sentence-350">Yes.</span> <span class="sentence" data-start="1132.549" data-end="1132.897" id="sentence-351">Good.</span> <span class="sentence" data-start="1132.897" data-end="1134.430" id="sentence-352">And then what, Aubrey?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="347">그리고 예, 여기 예를 들어 어떤 장소를 설명하는 것이 아니라는 것을 알 수 있습니다.</span> <span class="tsentence" data-sentence="348">이건 덩어리야?</span> <span class="tsentence" data-sentence="349">어떤 지점, 어떤 상황, 어떤 상황을 설명하는 데 함께 사용될 것입니다.</span> <span class="tsentence" data-sentence="350">- 그래요</span> <span class="tsentence" data-sentence="351">- 잘했어</span> <span class="tsentence" data-sentence="352">그럼 어브리?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1134.430" data-end="1139.710" id="sentence-353">And then you said Lisbon, which I&#x27;d never visited before, is now my favorite city.</span> <span class="sentence" data-start="1139.710" data-end="1144.337" id="sentence-354">And this, it is elevated, right, to add these clauses, but it flows really well.</span> <span class="sentence" data-start="1144.337" data-end="1149.310" id="sentence-355">And we often do this when we&#x27;re talking and then we remember something we want to add.</span> <span class="sentence" data-start="1149.310" data-end="1150.843" id="sentence-356">So we&#x27;ve already said the subject.</span> <span class="sentence" data-start="1150.843" data-end="1152.106" id="sentence-357">We&#x27;ve already said the city.</span> <span class="sentence" data-start="1152.106" data-end="1156.030" id="sentence-358">We&#x27;re going to add a relative clause to sneak in some more information about the place.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="353">그리고 나서 제가 한번도 방문하지 않았던 리스본이 이제 제가 가장 좋아하는 도시라고 하셨죠.</span> <span class="tsentence" data-sentence="354">그리고 이것은, 이 조항들을 추가하는 것이 높습니다. 하지만 그것은 아주 잘 흐릅니다.</span> <span class="tsentence" data-sentence="355">그리고 우리는 종종 대화를 할 때 이렇게 합니다. 그리고 나서 우리가 추가하고 싶은 것을 기억합니다.</span> <span class="tsentence" data-sentence="356">그래서 우리는 이미 그 주제를 언급했습니다.</span> <span class="tsentence" data-sentence="357">우리는 이미 도시라고 말했습니다.</span> <span class="tsentence" data-sentence="358">우리는 그 장소에 대한 더 많은 정보를 몰래 입력하기 위해 상대적인 조항을 추가 할 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1156.030" data-end="1157.253" id="sentence-359">And we do this a lot.</span> <span class="sentence" data-start="1157.253" data-end="1161.678" id="sentence-360">You listen to native speakers adding extra – a lot of people speak this way.</span> <span class="sentence" data-start="1161.678" data-end="1163.541" id="sentence-361">They speak in a bit of a circle.</span> <span class="sentence" data-start="1163.541" data-end="1168.433" id="sentence-362">They&#x27;re constantly adding extra context so they never really fully get to the point.</span> <span class="sentence" data-start="1168.433" data-end="1173.498" id="sentence-363">Maybe if you want to just say more, you have more details to share, you do it this way.</span> <span class="sentence" data-start="1173.498" data-end="1176.235" id="sentence-364">If that&#x27;s your personality, that&#x27;s fine, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="359">그리고 우리는 이것을 자주 합니다.</span> <span class="tsentence" data-sentence="360">네이티브 스피커들이 추가하는 것을 들으면 많은 사람들이 이런 식으로 이야기합니다.</span> <span class="tsentence" data-sentence="361">그들은 조금 순환적으로 이야기합니다.</span> <span class="tsentence" data-sentence="362">그들은 끊임없이 추가적인 컨텍스트를 추가하고 있기 때문에 결코 사실에 완전히 도달하지 못합니다.</span> <span class="tsentence" data-sentence="363">만약 더 많은 것을 말하고 더 많은 세부사항을 공유하고 싶다면, 이렇게 하세요.</span> <span class="tsentence" data-sentence="364">그게 네 성격이라면 괜찮아?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1176.235" data-end="1176.876" id="sentence-365">Definitely.</span> <span class="sentence" data-start="1176.876" data-end="1181.243" id="sentence-366">And then I finished up with, let&#x27;s find a city where we can go next summer.</span> <span class="sentence" data-start="1181.243" data-end="1183.630" id="sentence-367">And so this is just that relative clause.</span> <span class="sentence" data-start="1184.190" data-end="1186.173" id="sentence-368">We&#x27;re going to do something there, right?</span> <span class="sentence" data-start="1186.173" data-end="1188.350" id="sentence-369">We&#x27;re adding more information about the city.</span> <span class="sentence" data-start="1188.350" data-end="1190.252" id="sentence-370">We don&#x27;t even know the name of it yet.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="365">확실히.</span> <span class="tsentence" data-sentence="366">그리고 다음 여름에 갈 수 있는 도시를 찾아봅시다.</span> <span class="tsentence" data-sentence="367">그리고 이것은 단지 상대적인 조항입니다.</span> <span class="tsentence" data-sentence="368">우린 거기서 뭔가를 할거야, 맞지?</span> <span class="tsentence" data-sentence="369">우리는 도시에 대한 더 많은 정보를 추가하고 있습니다.</span> <span class="tsentence" data-sentence="370">우리는 아직 그 이름조차 모릅니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1190.252" data-end="1190.503" id="sentence-371">Yeah.</span> <span class="sentence" data-start="1190.503" data-end="1196.610" id="sentence-372">We really need that episode on that versus which versus where, Aubrey, as the next step here, I think will be really good.</span> <span class="sentence" data-start="1196.610" data-end="1202.050" id="sentence-373">Yeah, because we could say, let&#x27;s find a city that we can go to next summer.</span> <span class="sentence" data-start="1202.050" data-end="1203.876" id="sentence-374">In that case, you need the two.</span> <span class="sentence" data-start="1203.876" data-end="1207.645" id="sentence-375">We have our work cut out for us for our listeners for next time.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="371">- 그래요</span> <span class="tsentence" data-sentence="372">우리는 그 에피소드를 정말로 필요로 합니다. 어느 쪽에 대해, 오브리, 다음 단계로, 저는 정말 좋은 것이 될 것이라고 생각합니다.</span> <span class="tsentence" data-sentence="373">그래, 다음 여름에 갈 수 있는 도시를 찾아보자고 말할 수 있기 때문입니다.</span> <span class="tsentence" data-sentence="374">그런 경우에는 둘 다 필요해요</span> <span class="tsentence" data-sentence="375">다음 번에 청취자를 위한 작업이 준비되어 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1207.645" data-end="1214.417" id="sentence-376">What&#x27;s our takeaway, though, for today, Aubrey, for when it comes to what we&#x27;ve learned linguistically on the show?</span> <span class="sentence" data-start="1214.417" data-end="1215.949" id="sentence-377">Yeah, this is interesting.</span> <span class="sentence" data-start="1215.949" data-end="1220.248" id="sentence-378">Relative clauses are vital for your conversations, for the way you speak.</span> <span class="sentence" data-start="1220.248" data-end="1223.663" id="sentence-379">You do not want to speak in just choppy, simple sentences.</span> <span class="sentence" data-start="1223.663" data-end="1230.495" id="sentence-380">You want to combine those sentences, use complex sentences so that your language flows and is more natural sounding.</span> <span class="sentence" data-start="1230.495" data-end="1230.789" id="sentence-381">Yeah.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="376">하지만 오늘, 오브리, 우리가 예능 프로그램에서 언어적으로 배운 것에 대해 무엇을 배울 수 있을까요?</span> <span class="tsentence" data-sentence="377">네, 흥미롭네요</span> <span class="tsentence" data-sentence="378">상대적인 문항은 대화와 대화 방식에 매우 중요합니다.</span> <span class="tsentence" data-sentence="379">당신은 단순한 문장으로 말하고 싶지 않습니다.</span> <span class="tsentence" data-sentence="380">그 문장을 조합하고 복잡한 문장을 사용해서 언어의 흐름이 더 자연스럽게 들릴 수 있습니다.</span> <span class="tsentence" data-sentence="381">- 그래요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1230.789" data-end="1239.564" id="sentence-382">And I mean, for connection, the reason we want to do that, guys, is to show the world more of who we are, to make sure people don&#x27;t get bored, right?</span> <span class="sentence" data-start="1239.564" data-end="1241.390" id="sentence-383">Your life is not boring to you.</span> <span class="sentence" data-start="1242.110" data-end="1245.487" id="sentence-384">And so it shouldn&#x27;t be boring to your friends or your coworkers.</span> <span class="sentence" data-start="1245.487" data-end="1251.661" id="sentence-385">So this is the way to make it not be boring, to get people to listen to you and care about what you&#x27;re saying, right?</span> <span class="sentence" data-start="1251.661" data-end="1252.611" id="sentence-386">That&#x27;s connection.</span> <span class="sentence" data-start="1252.611" data-end="1253.192" id="sentence-387">Absolutely.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="382">연결을 위해서, 우리가 그렇게 하고 싶은 이유는 우리가 누구인지를 세상에 보여주기 위해서입니다. 사람들이 지루하지 않도록 하기 위해서죠.</span> <span class="tsentence" data-sentence="383">당신 인생은 지루하지 않습니다.</span> <span class="tsentence" data-sentence="384">그래서 친구나 동료들에게 지루하지 않아야 합니다.</span> <span class="tsentence" data-sentence="385">그래서 이것이 지루하지 않게 만드는 방법입니다. 사람들이 당신의 말을 듣고 당신이 말하는 것에 관심을 가질 수 있도록 말이죠.</span> <span class="tsentence" data-sentence="386">그게 연결이죠.</span> <span class="tsentence" data-sentence="387">- 아녜요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1253.192" data-end="1254.089" id="sentence-388">It adds interest.</span> <span class="sentence" data-start="1254.089" data-end="1255.092" id="sentence-389">It adds engagement.</span> <span class="sentence" data-start="1255.092" data-end="1257.361" id="sentence-390">You want your conversations to be engaging.</span> <span class="sentence" data-start="1257.361" data-end="1262.110" id="sentence-391">You want people to want to talk to you and leave thinking, I can&#x27;t wait to see them again.</span> <span class="sentence" data-start="1262.110" data-end="1265.130" id="sentence-392">And this is one of the things that does that, right?</span> <span class="sentence" data-start="1265.130" data-end="1268.556" id="sentence-393">Making speech just flow and feel more friendly and natural.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="388">흥미를 더해줍니다.</span> <span class="tsentence" data-sentence="389">연애를 더해줍니다.</span> <span class="tsentence" data-sentence="390">대화가 흥미진진하고 싶으세요.</span> <span class="tsentence" data-sentence="391">사람들이 당신과 얘기하고 생각을 그만두고 싶으면 다시 만나기를 기다릴 수 없어</span> <span class="tsentence" data-sentence="392">그리고 이것은 그것을 하는 것들 중 하나죠, 그렇죠?</span> <span class="tsentence" data-sentence="393">언어의 흐름을 통해 더 친절하고 자연스러운 느낌을 줍니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1268.556" data-end="1269.020" id="sentence-394">Exactly.</span> <span class="sentence" data-start="1269.020" data-end="1279.125" id="sentence-395">So guys, going over, check out this episode on YouTube and we actually have a comment for our listeners to answer in the question for our listeners to answer in the comments.</span> <span class="sentence" data-start="1279.125" data-end="1281.390" id="sentence-396">Shall we share that sentence to finish?</span> <span class="sentence" data-start="1281.390" data-end="1281.680" id="sentence-397">Okay.</span> <span class="sentence" data-start="1281.680" data-end="1282.008" id="sentence-398">Okay.</span> <span class="sentence" data-start="1282.008" data-end="1282.664" id="sentence-399">Go for it.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="394">- 맞아요</span> <span class="tsentence" data-sentence="395">그래서 여러분, 이 에피소드를 유튜브에 확인해 보세요. 우리는 실제로 청중들이 질문에 답할 수 있는 코멘트를 가지고 있습니다.</span> <span class="tsentence" data-sentence="396">그 문장을 나누고 끝낼까요?</span> <span class="tsentence" data-sentence="397">- 알았어</span> <span class="tsentence" data-sentence="398">- 알았어</span> <span class="tsentence" data-sentence="399">어서 가자</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1282.664" data-end="1285.746" id="sentence-400">So we&#x27;re going to have you finish the sentence.</span> <span class="sentence" data-start="1285.746" data-end="1292.500" id="sentence-401">My favorite place is a city where, so then you could finish that where I can or where I can see, right?</span> <span class="sentence" data-start="1292.500" data-end="1293.199" id="sentence-402">Let us know.</span> <span class="sentence" data-start="1293.199" data-end="1294.946" id="sentence-403">What do you love about cities?</span> <span class="sentence" data-start="1294.946" data-end="1300.943" id="sentence-404">Yeah, we&#x27;re going to learn a lot about our listeners on YouTube based on how they answer this question.</span> <span class="sentence" data-start="1300.943" data-end="1303.214" id="sentence-405">So can&#x27;t wait to see your answers guys.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="400">그래서 우리는 당신이 문장을 끝내도록 할 것입니다.</span> <span class="tsentence" data-sentence="401">내가 좋아하는 곳은 도시입니다. 그러면 내가 볼 수 있는 곳이나 볼 수있는 곳에서 끝낼 수 있겠죠?</span> <span class="tsentence" data-sentence="402">알려줘요</span> <span class="tsentence" data-sentence="403">도시를 좋아하는 건 뭐죠?</span> <span class="tsentence" data-sentence="404">예, 우리는 이 질문에 대한 답변에 따라 유튜브에서 청중들에 대해 많은 것을 배울 것입니다.</span> <span class="tsentence" data-sentence="405">그래서 여러분들의 답을 기다릴 수 없습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1303.214" data-end="1305.660" id="sentence-406">And when you&#x27;re over there, hit subscribe.</span> <span class="sentence" data-start="1305.660" data-end="1307.931" id="sentence-407">All right, Aubrey, that&#x27;s it for today.</span> <span class="sentence" data-start="1307.931" data-end="1308.513" id="sentence-408">Talk soon.</span> <span class="sentence" data-start="1308.513" data-end="1308.979" id="sentence-409">Awesome.</span> <span class="sentence" data-start="1308.979" data-end="1310.027" id="sentence-410">See you next time.</span> <span class="sentence" data-start="1310.027" data-end="1310.260" id="sentence-411">Bye.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="406">그리고 거기에 있을 때, 가입을 클릭하세요.</span> <span class="tsentence" data-sentence="407">오브리, 오늘은 다 됐어</span> <span class="tsentence" data-sentence="408">빨리 얘기해</span> <span class="tsentence" data-sentence="409">정말 멋지네요</span> <span class="tsentence" data-sentence="410">다음번에 보자</span> <span class="tsentence" data-sentence="411">안녕하세요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1342.780" data-end="1348.380" id="sentence-412">Hey, Beau&#x27;s here.</span> <span class="sentence" data-start="1348.380" data-end="1369.464" id="sentence-413">So apparently you listened to 47,916 minutes of music this year.</span> <span class="sentence" data-start="1369.464" data-end="1372.100" id="sentence-414">Respect.</span> <span class="sentence" data-start="1372.100" data-end="1373.966" id="sentence-415">But here&#x27;s a question for you.</span> <span class="sentence" data-start="1373.966" data-end="1377.946" id="sentence-416">How many of those minutes sounded as good as the music deserves?</span> <span class="sentence" data-start="1377.946" data-end="1383.419" id="sentence-417">Every sample, every harmony, every little thing that made you go back and play it again.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="412">안녕, 보가 왔어.</span> <span class="tsentence" data-sentence="413">그래서 올해 47,916 분의 음악을 들었어요.</span> <span class="tsentence" data-sentence="414">존중해</span> <span class="tsentence" data-sentence="415">하지만 여러분께 질문 하나 드리겠습니다.</span> <span class="tsentence" data-sentence="416">그 몇 분 정도가 음악이 마땅히 하는 만큼 좋은 소리였나요?</span> <span class="tsentence" data-sentence="417">모든 샘플, 모든 조화, 당신이 다시 돌아가서 다시 연주하도록 만든 모든 작은 것.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1383.419" data-end="1388.145" id="sentence-418">In 2027, hear more of those moments on Beau&#x27;s QuietComfort Ultra headphones.</span> <span class="sentence" data-start="1388.145" data-end="1389.700" id="sentence-419">Your music deserves both.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="418">2027년, 그 순간들을 더 많이 보의 QuietComfort Ultra 헤드폰에서 들을 수 있습니다.</span> <span class="tsentence" data-sentence="419">당신의 음악은 둘 다 받을 자격이 있습니다.</span></div></div>
+        </div>
+
+        <div class="footer">
+            本集英文原文出自 <a href="https://www.allearsenglish.com/fluencyscore" target="_blank" rel="noopener">allearsenglish.com</a>（2026-12-19），各语种译文由机器生成，仅供学习参考。
+        </div>
+    </div>
+
+    <div class="lang-fab" id="langFab"><div class="lang-fab-menu" id="langFabMenu"><button class="lang-fab-item active" data-lang="ko" data-flag="🇰🇷"><span class="f">🇰🇷</span><span class="n">한국어</span></button></div><button class="lang-fab-btn" id="langFabBtn" aria-label="切换语言">🇰🇷</button></div>
+
+    <script>
+        const audio = document.getElementById('audio');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const speedSelect = document.getElementById('speedSelect');
+        const progressEl = document.getElementById('progress');
+        const sentences = document.querySelectorAll('.sentence');
+
+        let currentLang = 'ko';
+        let activeSentenceIndex = -1;
+        let activeParagraph = null;  // 当前亮起的段落，只在段落切换时才滚动页面
+
+        // 格式化时间
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // 更新进度显示
+        function updateProgress() {
+            progressEl.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration || 0)}`;
+        }
+
+        // 预缓存句子时间轴
+        const sentenceTimes = Array.from(sentences, s => ({
+            start: parseFloat(s.dataset.start),
+            end: parseFloat(s.dataset.end),
+        }));
+
+        // 句间空隙超过这个秒数视为广告/无文本片段（实测一集里最长有 30 多秒）
+        const LONG_GAP = 8;
+        let gapMode = false;
+
+        // 高亮当前句子：一旦某句开始就保持高亮，直到下一句开始（不因停顿/时间空隙闪失）
+        function highlightSentence(time) {
+            let newIndex = -1;
+            for (let i = 0; i < sentenceTimes.length; i++) {
+                if (time >= sentenceTimes[i].start) {
+                    newIndex = i;
+                } else {
+                    break;
+                }
+            }
+
+            // 驻留策略只适用于短停顿；长空隙里继续亮着旧句会让读者以为进度坏了，
+            // 此时改亮「下一句所在段落」并标出提示条。必须当前句已读完（再给 1.5s
+            // 余量，句子 end 是按字数估算的）且下一句还远着，才算空隙；否则一句长句
+            // 会被当成空隙，读到哪里就提前报错。
+            const cur = newIndex >= 0 ? sentenceTimes[newIndex] : null;
+            const nxt = newIndex + 1 < sentenceTimes.length ? sentenceTimes[newIndex + 1] : null;
+            const inGap = !!(nxt && (!cur || time > cur.end + 1.5) && nxt.start - time > LONG_GAP);
+
+            // 当前句未变化且空隙状态也没变则什么都不做，保证高亮稳定不闪烁
+            if (newIndex === activeSentenceIndex && inGap === gapMode) return;
+
+            activeSentenceIndex = newIndex;
+            gapMode = inGap;
+
+            sentences.forEach((sent, index) => {
+                sent.classList.toggle('active', index === newIndex && !inGap);
+                sent.classList.toggle('played', index < newIndex || (inGap && index === newIndex));
+            });
+
+            // 译文里正在读的那句同步高亮（与英文句同一 data-sentence）
+            document.querySelectorAll('.tsentence').forEach(t => {
+                const idx = parseInt(t.dataset.sentence, 10);
+                t.classList.toggle('active', idx === newIndex && !inGap);
+                t.classList.toggle('played', idx < newIndex || (inGap && idx === newIndex));
+            });
+
+            // 当前句所在段落整体亮起来（不用 :has()，兼容旧内核）
+            document.querySelectorAll('.paragraph').forEach(p => {
+                p.classList.remove('active');
+                p.classList.remove('gap-next');
+            });
+
+            // 空隙里提前看「要继续的那一句」，正常播放时看当前句
+            const focusIndex = inGap ? newIndex + 1 : newIndex;
+            if (focusIndex !== -1 && sentences[focusIndex]) {
+                const focusSent = sentences[focusIndex];
+                const para = focusSent.closest('.paragraph');
+                if (para) {
+                    if (inGap) para.classList.add('gap-next');
+                    else para.classList.add('active');
+
+                    // 仅在段落切换时滚动，段内句子切换不动页面偏移，避免闪烁
+                    if (para !== activeParagraph) {
+                        focusSent.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        activeParagraph = para;
+                    }
+                }
+            } else {
+                activeParagraph = null;
+            }
+
+            // 翻译不再逐句切换显示，整段可见性由语言标签控制
+        }
+
+        // 播放/暂停
+        playPauseBtn.addEventListener('click', () => {
+            if (audio.paused) {
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            } else {
+                audio.pause();
+                playPauseBtn.textContent = 'Play';
+            }
+        });
+
+        // 速度控制
+        speedSelect.addEventListener('change', () => {
+            audio.playbackRate = parseFloat(speedSelect.value);
+        });
+
+        // 音频时间更新
+        audio.addEventListener('timeupdate', () => {
+            updateProgress();
+            highlightSentence(audio.currentTime);
+        });
+
+        // 音频结束：保留最后一句的高亮，不清除
+        audio.addEventListener('ended', () => {
+            playPauseBtn.textContent = 'Play';
+        });
+
+        // 点击句子跳转
+        sentences.forEach((sent, index) => {
+            sent.addEventListener('click', () => {
+                const start = parseFloat(sent.dataset.start);
+                audio.currentTime = start;
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            });
+        });
+
+        // 语言悬浮按钮：点开列出全部语种，选中后收起；按钮可拖动，fixed 不随页面滚动
+        const langFab = document.getElementById('langFab');
+        if (langFab) {
+            const fabBtn = document.getElementById('langFabBtn');
+            const fabMenu = document.getElementById('langFabMenu');
+            const fabItems = Array.from(fabMenu.querySelectorAll('.lang-fab-item'));
+            const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+            // 初始定位到右下角
+            const pad = 16;
+            langFab.style.left = (window.innerWidth - fabBtn.offsetWidth - pad) + 'px';
+            langFab.style.top = (window.innerHeight - fabBtn.offsetHeight - pad) + 'px';
+
+            const openMenu = (open) => {
+                langFab.classList.toggle('open', open);
+                if (!open) return;
+                // 按四周可用空间决定菜单朝哪边展开，避免被屏幕边缘裁掉
+                const r = langFab.getBoundingClientRect();
+                const above = r.top > 280;
+                fabMenu.style.bottom = above ? '62px' : 'auto';
+                fabMenu.style.top = above ? 'auto' : (fabBtn.offsetHeight + 10) + 'px';
+                const leftAlign = (window.innerWidth - r.right) < 170;
+                fabMenu.style.right = leftAlign ? 'auto' : '0';
+                fabMenu.style.left = leftAlign ? '0' : 'auto';
+            };
+
+            const setLang = (lang, flag) => {
+                currentLang = lang;
+                fabItems.forEach(i => i.classList.toggle('active', i.dataset.lang === lang));
+                fabBtn.textContent = flag;
+                updateLanguageVisibility();
+            };
+
+            fabItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    setLang(item.dataset.lang, item.dataset.flag);
+                    openMenu(false);
+                });
+            });
+
+            // 拖动 vs 点击：用位移阈值区分，超过 5px 视为拖动，否则当点击展开/收起
+            let drag = null;
+            fabBtn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                const r = langFab.getBoundingClientRect();
+                drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false };
+                fabBtn.setPointerCapture(e.pointerId);
+            });
+            fabBtn.addEventListener('pointermove', (e) => {
+                if (!drag) return;
+                const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+                if (!drag.moved && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) drag.moved = true;
+                if (drag.moved) {
+                    const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                    langFab.style.left = clamp(drag.left + dx, 4, window.innerWidth - w - 4) + 'px';
+                    langFab.style.top = clamp(drag.top + dy, 4, window.innerHeight - h - 4) + 'px';
+                }
+            });
+            const endDrag = (e) => {
+                if (!drag) return;
+                const moved = drag.moved;
+                drag = null;
+                try { fabBtn.releasePointerCapture(e.pointerId); } catch (err) {}
+                if (!moved) openMenu(!langFab.classList.contains('open'));
+            };
+            fabBtn.addEventListener('pointerup', endDrag);
+            fabBtn.addEventListener('pointercancel', () => { drag = null; });
+
+            // 点菜单外任意处收起
+            document.addEventListener('click', (e) => {
+                if (!langFab.contains(e.target)) openMenu(false);
+            });
+            // 视口变化时把按钮拉回可视范围，避免拖到窗口外后找不回
+            window.addEventListener('resize', () => {
+                const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                langFab.style.left = clamp(parseFloat(langFab.style.left) || 0, 4, window.innerWidth - w - 4) + 'px';
+                langFab.style.top = clamp(parseFloat(langFab.style.top) || 0, 4, window.innerHeight - h - 4) + 'px';
+            });
+        }
+
+        function updateLanguageVisibility() {
+            // 只显示当前选中语言的整段译文（段落级），英文原文始终可见
+            document.querySelectorAll('.translation').forEach(trans => {
+                const lang = trans.classList[1]; // 第二个 class 是语言码
+                trans.classList.toggle('visible', currentLang !== 'en' && lang === currentLang);
+            });
+        }
+
+        // 初始化
+        updateLanguageVisibility();
+        audio.addEventListener('loadedmetadata', updateProgress);
+    </script>
+    <style id="audio-multi-source-style">
+    .audio-status {
+        display: none;
+        margin-top: 8px;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #8a8f99;
+        word-break: break-all;
+    }
+
+    .audio-status.show {
+        display: block;
+    }
+
+    .audio-status.error {
+        color: #c0392b;
+    }
+    </style>
+<script id="audio-multi-source">
+(function () {
+    // 候选按序尝试：raw 直连最快但逐次随机超时，Pages 稳但实测只有约 10KB/s，
+    // 对象存储接上后排在最前。三个源的失效方式不同，所以要逐个退，而不是只挂一条。
+    var CANDIDATES = ["https://raw.githubusercontent.com/yaojgielts/ielts-site/main/audio/2026-12-19-aee-which-or-where-lets-make-relative-clauses-simple.mp3", "https://yaojgielts.github.io/ielts-site/audio/2026-12-19-aee-which-or-where-lets-make-relative-clauses-simple.mp3"];
+    var audio = document.getElementById('audio');
+    if (!audio) return;
+
+    var box = document.getElementById('audioStatus');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'audioStatus';
+        box.setAttribute('role', 'status');
+        (audio.parentNode || document.body).appendChild(box);
+    }
+
+    // 只做头部与首帧的按需取数：整集 64kbps 约 8.5MB，开页就全量预拉会把
+    // 下行流量白烧在没点播放的人身上。
+    audio.preload = 'metadata';
+
+    // 挂死的连接既不触发 error 也不触发 end，只能靠计时判定。首字节给 25s：实测 raw
+    // 成功返回时最慢到过 23.6s，设 12s 会把本来能通的源主动判死（第一版就是这么写的）。
+    // 之后每收到一次 progress 就续期，所以慢但还在收字的源不会被掐。
+    var LOAD_TIMEOUT = 25000;
+    var idx = -1;
+    var timer = null;
+    var resumeAt = 0;
+    var wasPlaying = false;
+
+    function hostOf(u) {
+        try { return new URL(u).hostname; } catch (e) { return u; }
+    }
+
+    function setStatus(text, isError) {
+        box.textContent = text || '';
+        box.className = 'audio-status' + (text ? ' show' : '') + (isError ? ' error' : '');
+    }
+
+    function stopWatchdog() {
+        if (timer) { clearTimeout(timer); timer = null; }
+    }
+
+    function armWatchdog() {
+        stopWatchdog();
+        timer = setTimeout(advance, LOAD_TIMEOUT);
+    }
+
+    function uniqueHosts(list) {
+        var seen = [];
+        list.forEach(function (u) {
+            var h = hostOf(u);
+            if (seen.indexOf(h) < 0) seen.push(h);
+        });
+        return seen;
+    }
+
+    function use(i) {
+        idx = i;
+        audio.src = CANDIDATES[i];
+        audio.load();
+        armWatchdog();
+        setStatus(
+            i === 0
+                ? '正在加载：' + hostOf(CANDIDATES[i])
+                : '第 ' + (i + 1) + '/' + CANDIDATES.length + ' 个源重试：' + hostOf(CANDIDATES[i]),
+            false
+        );
+    }
+
+    function advance() {
+        // 已经拿到元数据说明这份源是活的，之后的卡顿属于正常缓冲，不要再换源
+        if (audio.readyState >= 1) { stopWatchdog(); return; }
+        var next = idx + 1;
+        if (next >= CANDIDATES.length) {
+            stopWatchdog();
+            setStatus(
+                '音频取不到：' + uniqueHosts(CANDIDATES).join('、') + ' 都没有响应，稍后重试或刷新页面。',
+                true
+            );
+            return;
+        }
+        // 换源要保住进度和播放意图，否则听到一半遇到超时的学生会被弹回 0:00
+        resumeAt = audio.currentTime || 0;
+        wasPlaying = !audio.paused;
+        use(next);
+    }
+
+    audio.addEventListener('loadedmetadata', function () {
+        stopWatchdog();
+        setStatus('', false);
+        if (wasPlaying && resumeAt > 0 && isFinite(audio.duration) && resumeAt < audio.duration) {
+            audio.currentTime = resumeAt;
+            audio.play().catch(function () { /* 浏览器可能拒绝自动续播，忽略 */ });
+        }
+        resumeAt = 0;
+        wasPlaying = false;
+    });
+
+    // 硬错误（404/403/连接被重置）走这条，和超时共用同一个退避序列
+    audio.addEventListener('error', advance);
+
+    audio.addEventListener('progress', function () {
+        if (idx >= 0 && audio.readyState === 0) armWatchdog();
+    });
+
+    if (!CANDIDATES.length) {
+        setStatus('本集没有可用的音频地址。', true);
+    } else {
+        use(0);
+    }
+})();
+</script>
+</body>
+</html>
