@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BE 662: Catch Up On This Business English Vocabulary</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            /* 不能用 overflow: hidden，否则 .lang-tabs 的 sticky 失效（会被当成滚动容器） */
+            overflow: visible;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .header .meta {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .audio-player {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #eee;
+        }
+
+        audio {
+            width: 100%;
+        }
+
+        .lang-fab {
+            position: fixed;
+            z-index: 100;
+            /* left/top 由脚本初始化到右下角，拖动时实时更新；fixed 故不随页面滚动 */
+        }
+
+        .lang-fab-btn {
+            width: 52px;
+            height: 52px;
+            border: none;
+            border-radius: 50%;
+            background: #667eea;
+            color: #fff;
+            font-size: 24px;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+            touch-action: none;  /* 交给指针事件处理拖动，避免触屏滚动时误拖 */
+            user-select: none;
+        }
+
+        .lang-fab-menu {
+            position: absolute;
+            bottom: 62px;
+            right: 0;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+            padding: 6px;
+            min-width: 150px;
+            display: none;
+        }
+
+        .lang-fab.open .lang-fab-menu {
+            display: block;
+        }
+
+        .lang-fab-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 9px 10px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+            color: #333;
+            text-align: left;
+        }
+
+        .lang-fab-item:hover {
+            background: #f0f0f0;
+        }
+
+        .lang-fab-item.active {
+            background: #667eea;
+            color: #fff;
+        }
+
+        .lang-fab-item .f {
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .paragraph {
+            margin-bottom: 25px;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .paragraph.active {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+            box-shadow: 0 2px 8px rgba(255, 193, 7, 0.2);
+        }
+
+        /* 广告/无文本片段：音频在播但文本里没有对应句子，亮出「即将继续」的那一段，
+           免得高亮停在旧句上看着像卡死 */
+        .paragraph.gap-next {
+            background: #eef2ff;
+            border-left-color: #94a3b8;
+        }
+
+        .paragraph.gap-next::before {
+            content: "广告或无文本片段 · 下面即将继续";
+            display: inline-block;
+            font-size: 12px;
+            color: #64748b;
+            background: #e2e8f0;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-bottom: 8px;
+        }
+
+        .original {
+            font-size: 18px;
+            font-weight: 500;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .sentence {
+            cursor: pointer;
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .sentence.played {
+            opacity: 0.55;
+        }
+
+        .sentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .translation {
+            font-size: 16px;
+            color: #444;
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            line-height: 1.85;
+            display: none;
+        }
+
+        .translation.visible {
+            display: block;
+        }
+
+        .lang-label {
+            display: inline-block;
+            font-size: 12px;
+            color: #888;
+            background: #eceff1;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        .tsentence {
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .tsentence.played {
+            opacity: 0.6;
+        }
+
+        .tsentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .controls {
+            padding: 15px 30px;
+            background: #f8f9fa;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5a6fd6;
+        }
+
+        .btn-secondary {
+            background: #e9ecef;
+            color: #495057;
+        }
+
+        .btn-secondary:hover {
+            background: #dee2e6;
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .speed-control select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .progress {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .footer {
+            padding: 20px 30px 28px;
+            border-top: 1px solid #eee;
+            color: #888;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .footer a {
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 8px;
+            }
+
+            .header, .controls {
+                padding: 12px;
+            }
+
+            /* 窄屏把内容区/段落/译文的左右内边距压到最小，让中英对照尽量一屏放下 */
+            .content {
+                padding: 12px 6px;
+            }
+
+            .paragraph {
+                padding: 10px 6px;
+            }
+
+            .translation {
+                padding: 8px 8px;
+            }
+
+            .original {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>BE 662: Catch Up On This Business English Vocabulary</h1>
+            <div class="meta">
+                <span>Source: Business English</span> |
+                <span>Date: 2026-12-20</span>
+                 | <a href="https://www.allearsenglish.com/fluencyscore" style="color: white;">Original Link</a>
+            </div>
+        </div>
+
+        <div class="audio-player">
+            <!-- 候选地址由脚本逐个赋给 audio.src，不在这里挂多条 <source>：
+                 native source 回退只在「取回硬错误」时前进，而我们实测的失败是连接挂死
+                 （raw 那边 1.8s 到 25s 超时都有可能），浏览器既不报错也不换源，得由脚本
+                 计时判定后主动中断重连，同时才能把「哪个源失败了」显示出来。 -->
+            <audio id="audio" controls>
+                Your browser does not support the audio element.
+            </audio>
+            <div class="audio-status" id="audioStatus" role="status"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-primary" id="playPauseBtn">Play</button>
+            <div class="speed-control">
+                <label>Speed:</label>
+                <select id="speedSelect">
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1" selected>1x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="2">2x</option>
+                </select>
+            </div>
+            <div class="progress" id="progress">0:00 / 0:00</div>
+        </div>
+
+        <div class="content" id="content">
+            <div class="paragraph"><div class="original"><span class="sentence" data-start="0.120" data-end="4.280" id="sentence-0">This is the Business English Podcast, episode 662.</span> <span class="sentence" data-start="4.280" data-end="9.060" id="sentence-1">Catch up on this business English vocabulary.</span> <span class="sentence" data-start="9.060" data-end="13.380" id="sentence-2">Welcome to the Business English Podcast from All Ears English.</span> <span class="sentence" data-start="13.380" data-end="18.480" id="sentence-3">Get the English skills you need to achieve your dreams in global business.</span> <span class="sentence" data-start="18.480" data-end="28.780" id="sentence-4">For a presentation, a meeting, or your office party, this is real business English with your favorite American hosts, Aubrey and Michelle.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="0">비즈니스 영어 팟캐스트, 에피소드 662.</span> <span class="tsentence" data-sentence="1">이 비즈니스 영어 어휘를 찾아보세요.</span> <span class="tsentence" data-sentence="2">비즈니스 영어 팟캐스트에 오신 것을 환영합니다.</span> <span class="tsentence" data-sentence="3">글로벌 비즈니스에서 꿈을 이루기 위해 필요한 영어 기술을 습득하세요.</span> <span class="tsentence" data-sentence="4">프레젠테이션이나 회의 또는 사무실 파티를 위해, 이것은 당신의 가장 좋아하는 미국 호스트 오브리와 미셸과 실제 비즈니스 영어입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="28.780" data-end="36.700" id="sentence-5">Coming to you from Arizona and New York City, USA.</span> <span class="sentence" data-start="36.700" data-end="42.900" id="sentence-6">Every holiday season, I put pressure on myself to find the perfect gift, but getting it right isn&#x27;t always easy.</span> <span class="sentence" data-start="42.900" data-end="45.980" id="sentence-7">That&#x27;s why Sephora is my go-to for holiday gifting.</span> <span class="sentence" data-start="45.980" data-end="52.380" id="sentence-8">Even if you&#x27;re not a beauty shopper, Sephora has gifts for everyone, and their beauty advisors can help take the guesswork out of gifting.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="5">미국 애리조나와 뉴욕에서 왔습니다.</span> <span class="tsentence" data-sentence="6">크리스마스 시즌마다 저는 완벽한 선물을 찾기 위해 제 자신을 압박합니다. 하지만 그것을 제대로 만드는 것은 항상 쉬운 일이 아닙니다.</span> <span class="tsentence" data-sentence="7">그래서 세포라가 제 크리스마스 선물입니다.</span> <span class="tsentence" data-sentence="8">당신이 뷰티쇼퍼가 아니더라도 세포라는 모든 사람에게 선물을 가지고 있습니다. 그리고 그들의 뷰리티 컨설턴트는 선물에서 추측을 제거하는 데 도움이 될 수 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="52.380" data-end="62.540" id="sentence-9">This holiday season, we all Sephora, whether they&#x27;re into fragrance, makeup, skincare, or haircare, Sephora makes it easy to find something thoughtful they&#x27;ll actually love.</span> <span class="sentence" data-start="62.540" data-end="65.220" id="sentence-10">Shop gifts at Sephora and give something beautiful.</span> <span class="sentence" data-start="65.220" data-end="66.720" id="sentence-11">Hello, Michelle.</span> <span class="sentence" data-start="66.720" data-end="67.720" id="sentence-12">How are you?</span> <span class="sentence" data-start="67.720" data-end="68.720" id="sentence-13">Hey, Aubrey.</span> <span class="sentence" data-start="68.720" data-end="69.720" id="sentence-14">I&#x27;m doing well.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="9">이 휴가철에 우리는 모두 세포라입니다. 향신료, 메이크업, 피부관리, 또는 헤어 케어를 좋아하든요. 세포라는 그들이 정말로 좋아할 만한 신중한 것을 쉽게 찾을 수 있도록 합니다.</span> <span class="tsentence" data-sentence="10">세포라에서 선물을 사서 아름다운 물건을 줘</span> <span class="tsentence" data-sentence="11">안녕하세요, 미셸</span> <span class="tsentence" data-sentence="12">안녕하세요?</span> <span class="tsentence" data-sentence="13">오브리</span> <span class="tsentence" data-sentence="14">괜찮아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="69.720" data-end="70.720" id="sentence-15">How&#x27;s it going?</span> <span class="sentence" data-start="70.720" data-end="71.720" id="sentence-16">Excellent.</span> <span class="sentence" data-start="71.720" data-end="72.720" id="sentence-17">I&#x27;m curious.</span> <span class="sentence" data-start="72.720" data-end="76.410" id="sentence-18">Do you have any tasks you need to catch up on?</span> <span class="sentence" data-start="76.410" data-end="77.690" id="sentence-19">So many things.</span> <span class="sentence" data-start="77.690" data-end="90.130" id="sentence-20">I have this list, this running list in an email draft, and I just, you know, I&#x27;ve talked with Lindsay about this a lot, you know, checking things off and how satisfying it feels.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="15">어땠어?</span> <span class="tsentence" data-sentence="16">- 훌륭해요</span> <span class="tsentence" data-sentence="17">궁금해서요.</span> <span class="tsentence" data-sentence="18">따라잡아야 할 임무가 있나요?</span> <span class="tsentence" data-sentence="19">너무 많은 것들이요</span> <span class="tsentence" data-sentence="20">이 목록은 메일 드래프트에 있습니다. 랜디씨와 많이 얘기해봤습니다. 모든 것을 확인하고 만족스러운 느낌을 받았습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="90.130" data-end="95.450" id="sentence-21">I need to schedule doctor&#x27;s appointments.</span> <span class="sentence" data-start="95.450" data-end="99.970" id="sentence-22">I need to renew some items that have expired.</span> <span class="sentence" data-start="99.970" data-end="101.530" id="sentence-23">There&#x27;s a lot that I need to do.</span> <span class="sentence" data-start="101.530" data-end="108.610" id="sentence-24">I&#x27;m saying I have the running list, but it&#x27;s in my notes app, and I definitely add more things to the list than I ever remove in a day.</span> <span class="sentence" data-start="108.610" data-end="111.090" id="sentence-25">It just gets longer and longer and longer.</span> <span class="sentence" data-start="111.090" data-end="112.090" id="sentence-26">Yes.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="21">의사 randevu를 예약해야 합니다.</span> <span class="tsentence" data-sentence="22">갱신해야 할 물건이 있습니다.</span> <span class="tsentence" data-sentence="23">해야 할 일이 많이 있어</span> <span class="tsentence" data-sentence="24">저는 실행 목록을 가지고 있다고 말하고 있습니다. 하지만 그것은 제 메모 앱에 있습니다. 그리고 저는 확실히 하루 동안 제거한 것보다 더 많은 것들을 목록에 추가합니다.</span> <span class="tsentence" data-sentence="25">점점 더 길어지고 있습니다.</span> <span class="tsentence" data-sentence="26">- 그래요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="112.570" data-end="115.810" id="sentence-27">There&#x27;s so much to do, but it&#x27;s good.</span> <span class="sentence" data-start="115.810" data-end="116.810" id="sentence-28">It&#x27;s all good stuff.</span> <span class="sentence" data-start="116.810" data-end="117.810" id="sentence-29">Yeah.</span> <span class="sentence" data-start="117.810" data-end="124.210" id="sentence-30">Well, the reason I asked you that is we got a great question about this to catch up and how we use that in English.</span> <span class="sentence" data-start="124.210" data-end="126.290" id="sentence-31">Do you want to read that question for us, Michelle?</span> <span class="sentence" data-start="126.290" data-end="127.290" id="sentence-32">Sure.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="27">할 일이 너무 많지만 괜찮아요</span> <span class="tsentence" data-sentence="28">다 좋은 물건이야</span> <span class="tsentence" data-sentence="29">- 그래요</span> <span class="tsentence" data-sentence="30">제가 이런 질문을 하는 이유는 우리가 이 문제에 대해 좋은 질문을 하고 어떻게 영어로 쓰는지에 대한 것입니다.</span> <span class="tsentence" data-sentence="31">그 질문을 읽어봐요 미셸?</span> <span class="tsentence" data-sentence="32">네, 그래.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="127.290" data-end="128.290" id="sentence-33">Sure.</span> <span class="sentence" data-start="128.290" data-end="129.290" id="sentence-34">Absolutely.</span> <span class="sentence" data-start="129.290" data-end="130.290" id="sentence-35">All right.</span> <span class="sentence" data-start="130.290" data-end="135.490" id="sentence-36">So this question comes to us from Sadam Mode, and Sadam says, Hi, Lindsay and Michelle.</span> <span class="sentence" data-start="135.490" data-end="136.490" id="sentence-37">This episode was so good.</span> <span class="sentence" data-start="136.490" data-end="137.490" id="sentence-38">I really enjoyed it.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="33">네, 그래.</span> <span class="tsentence" data-sentence="34">- 아녜요</span> <span class="tsentence" data-sentence="35">- 알았어</span> <span class="tsentence" data-sentence="36">그래서 이 질문은 사담 모드에서 우리에게 왔습니다. 사담은 &quot;안녕하세요, 린세이와 미셸&quot;라고 말했습니다.</span> <span class="tsentence" data-sentence="37">이 에피소드는 정말 좋았어요</span> <span class="tsentence" data-sentence="38">정말 즐겼어요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="137.490" data-end="138.490" id="sentence-39">Thank you.</span> <span class="sentence" data-start="138.490" data-end="143.930" id="sentence-40">I heard some native speakers say, I&#x27;ll catch you up later or let me catch you up.</span> <span class="sentence" data-start="143.930" data-end="144.930" id="sentence-41">And I liked it.</span> <span class="sentence" data-start="144.930" data-end="148.930" id="sentence-42">Can you talk about the different uses of the phrasal verb to catch up?</span> <span class="sentence" data-start="148.930" data-end="156.330" id="sentence-43">Because I noticed that this phrasal verb is malleable and can be used in different situations.</span> <span class="sentence" data-start="156.330" data-end="159.170" id="sentence-44">Thank you so much, guys, for your great work and effort.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="39">- 고마워요</span> <span class="tsentence" data-sentence="40">네이티브 스피커들 중 한명이 말하길, 나중에 따라갈게요. 아니면 제가 따라갈 수 있게 해주세요.</span> <span class="tsentence" data-sentence="41">그리고 마음에 들었어요.</span> <span class="tsentence" data-sentence="42">문장절의 다른 사용에 대해 이야기 할 수 있습니까?</span> <span class="tsentence" data-sentence="43">왜냐하면 저는 이 문장 속의 동사가 융통성이 있고 다양한 상황에서 사용될 수 있다는 것을 깨달았기 때문입니다.</span> <span class="tsentence" data-sentence="44">여러분들의 훌륭한 노력과 노력에 감사드립니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="159.170" data-end="160.170" id="sentence-45">Such a great question.</span> <span class="sentence" data-start="160.170" data-end="162.930" id="sentence-46">I love that Sadam used the word malleable.</span> <span class="sentence" data-start="162.930" data-end="165.570" id="sentence-47">That&#x27;s an impressive word.</span> <span class="sentence" data-start="165.570" data-end="168.450" id="sentence-48">Malleable is definitely a good one.</span> <span class="sentence" data-start="168.450" data-end="170.570" id="sentence-49">That definitely describes this, right?</span> <span class="sentence" data-start="170.570" data-end="172.770" id="sentence-50">This phrasal verb catch up is malleable.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="45">정말 좋은 질문이야</span> <span class="tsentence" data-sentence="46">사담이 &quot;무형&quot;이라는 단어를 썼다는 걸 좋아합니다.</span> <span class="tsentence" data-sentence="47">인상 깊은 단어입니다.</span> <span class="tsentence" data-sentence="48">융통성이란 확실히 좋은 방법이죠.</span> <span class="tsentence" data-sentence="49">그게 확실히 설명해주는 거 맞죠?</span> <span class="tsentence" data-sentence="50">이 문장 낱말은 어긋나기 쉽다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="172.770" data-end="173.770" id="sentence-51">It&#x27;s flexible.</span> <span class="sentence" data-start="173.770" data-end="175.010" id="sentence-52">We use it a lot of different ways in English.</span> <span class="sentence" data-start="175.010" data-end="176.650" id="sentence-53">So I&#x27;m excited to dive into this today.</span> <span class="sentence" data-start="176.650" data-end="179.370" id="sentence-54">We could do a whole episode on the word malleable.</span> <span class="sentence" data-start="179.370" data-end="180.370" id="sentence-55">Yeah, right.</span> <span class="sentence" data-start="180.370" data-end="182.450" id="sentence-56">And the other ways that we say that, absolutely.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="51">유연합니다.</span> <span class="tsentence" data-sentence="52">우리는 영어로 다양한 방식으로 사용합니다.</span> <span class="tsentence" data-sentence="53">그래서 저는 오늘 이 일에 몰입하기 위해 흥분합니다.</span> <span class="tsentence" data-sentence="54">융통성이라는 단어에 대해 전체 에피소드를 할 수 있습니다.</span> <span class="tsentence" data-sentence="55">네, 맞아요</span> <span class="tsentence" data-sentence="56">그리고 우리가 그것을 말하는 다른 방법들은 절대적으로 그렇습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="182.450" data-end="187.890" id="sentence-57">Be sure to hit follow wherever you find your podcasts right here on Business English.</span> <span class="sentence" data-start="187.890" data-end="196.930" id="sentence-58">We teach you vocabulary phrases and strategies so you can be successful at work, network, friends, be confident in meetings, presentations.</span> <span class="sentence" data-start="196.930" data-end="200.100" id="sentence-59">So hit follow wherever you find your podcasts.</span> <span class="sentence" data-start="200.100" data-end="202.140" id="sentence-60">Yes, absolutely.</span> <span class="sentence" data-start="202.140" data-end="203.140" id="sentence-61">All right.</span> <span class="sentence" data-start="203.140" data-end="205.220" id="sentence-62">So we&#x27;re going to go through these.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="57">여기 Business English에서 팟캐스트를 찾을 때마다 Follow을 클릭하세요.</span> <span class="tsentence" data-sentence="58">우리는 당신에게 어휘 문장과 전략을 가르칩니다. 그래서 당신은 직장, 네트워크, 친구, 회의, 프레젠테이션에서 자신감을 가질 수 있습니다.</span> <span class="tsentence" data-sentence="59">그래서 팟캐스트를 찾을 수 있는 곳이라면 Follow을 클릭하세요.</span> <span class="tsentence" data-sentence="60">아뇨, 확실히요</span> <span class="tsentence" data-sentence="61">- 알았어</span> <span class="tsentence" data-sentence="62">그래서 우리는 이것들을 살펴볼 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="205.220" data-end="209.260" id="sentence-63">So the first thing that you can say is to catch someone up later.</span> <span class="sentence" data-start="209.260" data-end="214.100" id="sentence-64">So this is to tell someone what they&#x27;ve missed at a later time.</span> <span class="sentence" data-start="214.100" data-end="223.260" id="sentence-65">And you would use this when someone has missed a meeting, a conversation or some important information, but you don&#x27;t have time to explain everything in that moment.</span> <span class="sentence" data-start="223.260" data-end="224.260" id="sentence-66">Right.</span> <span class="sentence" data-start="224.340" data-end="225.820" id="sentence-67">We&#x27;re going to have to do it later, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="63">첫 번째 말은 나중에 누군가를 잡는 것입니다.</span> <span class="tsentence" data-sentence="64">그래서 이것은 누군가에게 나중에 놓친 것을 알려주는 것입니다.</span> <span class="tsentence" data-sentence="65">누군가 회의나 대화 또는 중요한 정보를 놓쳤을 때 이것을 사용합니다. 하지만 그 순간에 모든 것을 설명할 시간이 없습니다.</span> <span class="tsentence" data-sentence="66">네, 맞아요</span> <span class="tsentence" data-sentence="67">나중에 해야죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="225.820" data-end="231.020" id="sentence-68">For example, oh, I have another meeting in five minutes, but I&#x27;ll catch you up later on what the client said.</span> <span class="sentence" data-start="231.020" data-end="232.940" id="sentence-69">It has the same meaning as fill you in.</span> <span class="sentence" data-start="232.940" data-end="234.980" id="sentence-70">I&#x27;ll fill you in later on what they said.</span> <span class="sentence" data-start="234.980" data-end="235.980" id="sentence-71">We&#x27;ll say this too.</span> <span class="sentence" data-start="235.980" data-end="237.660" id="sentence-72">I&#x27;ll catch you up later on it.</span> <span class="sentence" data-start="237.660" data-end="238.660" id="sentence-73">I&#x27;ll catch you up later.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="68">예를 들어, 오, 5분 후에 또 다른 회의가 있지만 클라이언트가 뭐라고 했는지 나중에 찾아볼게요.</span> <span class="tsentence" data-sentence="69">그것은 당신을 채우는 것과 같은 의미입니다.</span> <span class="tsentence" data-sentence="70">나중에 그들이 뭐라고 했는지 알려드리죠</span> <span class="tsentence" data-sentence="71">우리도 이렇게 말할 겁니다.</span> <span class="tsentence" data-sentence="72">나중에 얘기할게요</span> <span class="tsentence" data-sentence="73">나중에 찾아볼게요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="238.660" data-end="239.660" id="sentence-74">Yeah.</span> <span class="sentence" data-start="239.660" data-end="241.340" id="sentence-75">Or you were out of the office yesterday, weren&#x27;t you?</span> <span class="sentence" data-start="241.340" data-end="244.620" id="sentence-76">I&#x27;ll catch you up later on the changes to the project.</span> <span class="sentence" data-start="244.620" data-end="247.620" id="sentence-77">We also say, I&#x27;ll bring you up to speed later.</span> <span class="sentence" data-start="247.620" data-end="249.340" id="sentence-78">So that&#x27;s another way that we say that.</span> <span class="sentence" data-start="249.340" data-end="251.060" id="sentence-79">There&#x27;s a lot of ways they say this.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="74">- 그래요</span> <span class="tsentence" data-sentence="75">아니면 어제 사무실에서 아니었나요?</span> <span class="tsentence" data-sentence="76">프로젝트의 변경 사항에 대해 나중에 연락하겠습니다.</span> <span class="tsentence" data-sentence="77">또한, 나중에 알려드리겠습니다.</span> <span class="tsentence" data-sentence="78">이것이 우리가 말하는 또 다른 방법입니다.</span> <span class="tsentence" data-sentence="79">이런 말을 하는 방법은 여러 가지가 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="251.100" data-end="264.660" id="sentence-80">This is such a great connection speed, connection skill, because when you have a coworker or a colleague that has missed out on something is behind for some reason, you want to be able to catch them up, right?</span> <span class="sentence" data-start="264.660" data-end="269.600" id="sentence-81">And you need friendly phrases like this to let them know that you&#x27;ll do it.</span> <span class="sentence" data-start="269.600" data-end="270.600" id="sentence-82">Exactly.</span> <span class="sentence" data-start="270.600" data-end="272.120" id="sentence-83">This is really important.</span> <span class="sentence" data-start="272.120" data-end="275.080" id="sentence-84">Another thing you can say is, let me catch you up.</span> <span class="sentence" data-start="275.080" data-end="276.400" id="sentence-85">Let me catch you up.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="80">이 연결 속도는 매우 훌륭합니다. 연결 능력이죠. 왜냐하면 어떤 이유로 무언가를 놓친 동료나 동료가 뒤에 있을 때, 당신은 그들을 따라잡을 수 있기를 원합니다.</span> <span class="tsentence" data-sentence="81">그리고 이런 친절한 문장이 필요해 당신이 그렇게 할 수 있다는 것을 알려주는 거죠.</span> <span class="tsentence" data-sentence="82">- 맞아요</span> <span class="tsentence" data-sentence="83">이건 정말 중요합니다.</span> <span class="tsentence" data-sentence="84">또 다른 말은, 내가 따라갈 수 있게 해줘요.</span> <span class="tsentence" data-sentence="85">내가 따라갈게요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="276.400" data-end="277.400" id="sentence-86">That&#x27;s how you would say it.</span> <span class="sentence" data-start="277.640" data-end="283.640" id="sentence-87">This means allow me to explain what has happened or share the latest information with you.</span> <span class="sentence" data-start="283.640" data-end="285.200" id="sentence-88">For example, welcome back.</span> <span class="sentence" data-start="285.200" data-end="288.600" id="sentence-89">Let me catch you up on what happened while you were on vacation.</span> <span class="sentence" data-start="288.600" data-end="290.800" id="sentence-90">This just means you&#x27;re going to do it right now, right?</span> <span class="sentence" data-start="290.800" data-end="294.240" id="sentence-91">Catch someone up later means, oh, I can&#x27;t do it right now, but I will later.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="86">그런 식으로 말해야죠.</span> <span class="tsentence" data-sentence="87">이것은 무슨 일이 일어났는지 설명하거나 최신 정보를 공유하는 것을 의미합니다.</span> <span class="tsentence" data-sentence="88">예를 들어, 다시 환영합니다.</span> <span class="tsentence" data-sentence="89">휴가 중에 무슨 일이 일어났는지 알려드리겠습니다.</span> <span class="tsentence" data-sentence="90">그게 바로 지금 당장 할 거라는 뜻이야?</span> <span class="tsentence" data-sentence="91">나중에 누군가를 잡는 것은 지금 할 수 없지만 나중에 할 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="294.240" data-end="296.720" id="sentence-92">This is the way we say it like right now, ooh, come here.</span> <span class="sentence" data-start="296.720" data-end="298.560" id="sentence-93">Let me catch you up on what you missed, right?</span> <span class="sentence" data-start="298.560" data-end="304.560" id="sentence-94">Maybe you&#x27;ll say, before we start the presentation, let me catch you up on the latest feedback from the marketing team.</span> <span class="sentence" data-start="304.680" data-end="309.600" id="sentence-95">Even though phrasal verbs sometimes are more informal, we&#x27;re actually quite informal at work.</span> <span class="sentence" data-start="309.600" data-end="311.720" id="sentence-96">Something like this is perfect for a meeting, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="92">지금 우리가 말하는 방식은 이렇습니다. 오, 이리 와.</span> <span class="tsentence" data-sentence="93">당신이 놓친 것에 대해 알아볼까요?</span> <span class="tsentence" data-sentence="94">발표를 시작하기 전에 마케팅 팀의 최신 피드백을 알려드리겠습니다.</span> <span class="tsentence" data-sentence="95">비록 문장적 동사는 때로는 더 비공식적이지만, 실제로는 업무에서는 매우 비정식적입니다.</span> <span class="tsentence" data-sentence="96">이런 일은 회의에 적합하잖아요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="311.720" data-end="315.780" id="sentence-97">You use this phrasal verb to not be quite so formal with coworkers.</span> <span class="sentence" data-start="315.780" data-end="317.380" id="sentence-98">Right, exactly.</span> <span class="sentence" data-start="317.380" data-end="321.900" id="sentence-99">And a natural alternative to this could be, let me give you a quick update.</span> <span class="sentence" data-start="321.900" data-end="328.020" id="sentence-100">It&#x27;s slightly different because it might just be here that something&#x27;s changed.</span> <span class="sentence" data-start="328.020" data-end="333.700" id="sentence-101">So you&#x27;re just updating them on the changes, but it also might be the same idea as let me catch you up.</span> <span class="sentence" data-start="333.700" data-end="336.140" id="sentence-102">Let me give you a quick update on what you missed, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="97">당신은 이 문장 낱말을 사용해서 동료들과 그렇게 형식적이지 않습니다.</span> <span class="tsentence" data-sentence="98">맞아요, 정확히요</span> <span class="tsentence" data-sentence="99">그리고 자연스러운 대안이 될 수 있습니다. 빠른 업데이트를 드리겠습니다.</span> <span class="tsentence" data-sentence="100">조금 다르죠. 왜냐하면 뭔가 변한 것이 바로 여기에 있을 수도 있기 때문입니다.</span> <span class="tsentence" data-sentence="101">그래서 여러분은 단지 변경사항에 대한 업데이트를 하고 있습니다. 하지만 또한 제가 여러분들을 따라갈 수 있도록 하는 것과 같은 아이디어일 수도 있습니다.</span> <span class="tsentence" data-sentence="102">당신이 놓친 것에 대해 빨리 알려드리겠습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="336.140" data-end="341.820" id="sentence-103">Yeah, we&#x27;re bringing everyone up to speed, as we say, right, to make sure we&#x27;re all on the same page.</span> <span class="sentence" data-start="341.820" data-end="344.860" id="sentence-104">So many idioms that we use at work, but this is important.</span> <span class="sentence" data-start="344.860" data-end="351.540" id="sentence-105">You don&#x27;t want to start a meeting when someone might have missed something, when everyone doesn&#x27;t have all of the information.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="103">그래, 우리가 말하는대로 모든 사람들을 알리고 있습니다. 우리 모두가 같은 지점에서 있는지 확인하기 위해서죠.</span> <span class="tsentence" data-sentence="104">직장에서 사용하는 어휘들이 많지만, 이것은 중요합니다.</span> <span class="tsentence" data-sentence="105">누군가 뭔가를 놓쳤을 수도 있고 모든 정보가 없는 상황에서 회의가 시작되기를 원하지 않습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="351.540" data-end="365.300" id="sentence-106">So not only are these phrases so useful to let someone know that&#x27;s what you&#x27;re doing, that you&#x27;re catching them up, you&#x27;re filling them in, but it&#x27;s also important do that at work, to be aware that not everybody is at every meeting or, you know, you never know what someone&#x27;s missed.</span> <span class="sentence" data-start="365.300" data-end="368.740" id="sentence-107">So a quick catch up before a call, before a meeting is so helpful.</span> <span class="sentence" data-start="368.740" data-end="374.890" id="sentence-108">Yeah, it&#x27;s very appreciated too, I think.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="106">이 문장은 누군가에게 당신이 하고 있는 일이 무엇인지 알리는 데 유용할 뿐만 아니라, 일을 하면서도 그렇게 하는 것이 중요합니다. 모든 회의에 참석하는 사람이 아니라는 것을 알아야 합니다. 혹은 누군가가 무엇을 놓쳤는지 결코 알 수 없습니다.</span> <span class="tsentence" data-sentence="107">그래서 전화하기 전에 빨리 잡는 것은 매우 도움이 됩니다.</span> <span class="tsentence" data-sentence="108">네, 저도 감사해요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="374.890" data-end="376.490" id="sentence-109">It&#x27;s getting chilly out.</span> <span class="sentence" data-start="376.490" data-end="385.050" id="sentence-110">Quince is where I go for pieces that make getting dressed during the colder months effortless, with high quality essentials at prices that actually make sense.</span> <span class="sentence" data-start="385.050" data-end="391.170" id="sentence-111">My favorite thing about Quince, everything is priced 50 to 80% less than similar brands.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="109">추워지고 있어요</span> <span class="tsentence" data-sentence="110">저는 퀸스에서 추운 달 동안 옷을 입는 것을 어렵지 않게 만들 수 있는 물건들을 찾습니다. 고품질의 필수품과 실제로 합리적인 가격으로요.</span> <span class="tsentence" data-sentence="111">퀸스에 대해 제가 가장 좋아하는 것은 모든 것이 비슷한 브랜드보다 50~80% 저렴한 가격입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="391.170" data-end="399.450" id="sentence-112">You can work directly with top factories and cut out the middleman, so you can get luxury quality pieces without the luxury price tag.</span> <span class="sentence" data-start="399.450" data-end="410.650" id="sentence-113">Quince&#x27;s pieces to keep you warm all season long, like their responsibly sourced 700 plus fill power down outerwear and cozy cashmere gloves and scarves.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="112">당신은 최고의 공장과 직접 협력하고 중개인을 할 수 있습니다. 그래서 고급 가격표 없이 고급품질의 조각을 얻을 수 있죠.</span> <span class="tsentence" data-sentence="113">퀸스의 작품들은 시즌 내내 따뜻하게 유지되는데, 책임감 있게 공급된 700+가 들어서면서 전력을 줄여 내옷과 편안한 캐시메어 장갑과 스카프 같은 것들이죠.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="410.650" data-end="419.090" id="sentence-114">I&#x27;m getting ready for a big family trip to Europe, where I know it&#x27;ll be cold and we&#x27;ll be walking a lot, but I still want to look stylish.</span> <span class="sentence" data-start="419.090" data-end="421.090" id="sentence-115">So what&#x27;s going in my suitcase?</span> <span class="sentence" data-start="421.090" data-end="424.810" id="sentence-116">My 100% organic cotton fisherman crew sweater.</span> <span class="sentence" data-start="424.810" data-end="431.410" id="sentence-117">It&#x27;s cozy but cute and it will be perfect for chilly days exploring and adventuring with my family.</span> <span class="sentence" data-start="431.410" data-end="435.290" id="sentence-118">Stock up on quality that&#x27;ll carry you through the winter.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="114">저는 유럽으로 큰 가족 여행을 준비하고 있습니다. 추워서 많이 산책할 거라는 것을 압니다. 하지만 여전히 세련된 모습을 하고 싶습니다.</span> <span class="tsentence" data-sentence="115">그럼 제 가방에 뭐가 들어있어요?</span> <span class="tsentence" data-sentence="116">100% 유기농 면 낚시 팀 스웨터</span> <span class="tsentence" data-sentence="117">쾌적하지만 귀여운 곳이고 가족들과 함께 탐험하고 모험을 할 수 있는 추운 날이 될 것입니다.</span> <span class="tsentence" data-sentence="118">겨울을 지낼 수 있는 양질의 물품을 쌓아두세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="435.290" data-end="440.530" id="sentence-119">Download the Quince app for app exclusive offers or go to quince.com.</span> <span class="sentence" data-start="440.530" data-end="444.290" id="sentence-120">That&#x27;s Q-U-I-N-C-E dot com.</span> <span class="sentence" data-start="444.290" data-end="448.690" id="sentence-121">Get free shipping on your order and 365 day returns.</span> <span class="sentence" data-start="448.690" data-end="451.810" id="sentence-122">Now available in Canada and the UK too.</span> <span class="sentence" data-start="451.810" data-end="457.330" id="sentence-123">And when Quince asks where you heard about them, let them know it was the business English podcast.</span> <span class="sentence" data-start="457.330" data-end="460.210" id="sentence-124">It&#x27;s the best way to support our show.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="119">앱 독점 제공을 위해 Quince 앱을 다운로드하거나 quince.com에 접속하십시오.</span> <span class="tsentence" data-sentence="120">Q-U-I-N-C-E 닷컴입니다.</span> <span class="tsentence" data-sentence="121">주문에 대한 무료 배송과 365일 귀환을 받으세요.</span> <span class="tsentence" data-sentence="122">현재 캐나다와 영국에서도 사용할 수 있습니다.</span> <span class="tsentence" data-sentence="123">퀸스가 어디서 들었을지 물어보면, 비즈니스 영어 포드캐스트였는지 알려주세요.</span> <span class="tsentence" data-sentence="124">우리 쇼를 지원하는 가장 좋은 방법이죠.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="460.210" data-end="463.500" id="sentence-125">All right.</span> <span class="sentence" data-start="463.500" data-end="468.570" id="sentence-126">And then we just have the phrasal verb catch up, which has a few different meanings, right Michelle?</span> <span class="sentence" data-start="468.570" data-end="469.570" id="sentence-127">Yeah.</span> <span class="sentence" data-start="469.570" data-end="479.810" id="sentence-128">So it can mean to exchange updates with someone, discuss recent developments or make progress on work that has fallen behind.</span> <span class="sentence" data-start="479.810" data-end="483.530" id="sentence-129">So here&#x27;s one to talk and exchange news.</span> <span class="sentence" data-start="483.530" data-end="484.530" id="sentence-130">You would use it like this.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="125">- 알았어</span> <span class="tsentence" data-sentence="126">그 다음에는 문장적 동사가 붙어 있습니다. 이 동사는 몇 가지 다른 의미를 가지고 있습니다. 맞죠?</span> <span class="tsentence" data-sentence="127">- 그래요</span> <span class="tsentence" data-sentence="128">따라서 누군가와 업데이트를 주고받거나 최근 발전을 논의하거나 뒤떨어진 일을 진행하는 것을 의미할 수 있습니다.</span> <span class="tsentence" data-sentence="129">그래서 여기 하나는 이야기하고 뉴스를 교환하는 것입니다.</span> <span class="tsentence" data-sentence="130">이런 식으로 사용하실 겁니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="484.530" data-end="486.770" id="sentence-131">Are you free for a quick coffee tomorrow?</span> <span class="sentence" data-start="486.770" data-end="489.570" id="sentence-132">It would be great to catch up and hear how your new role is going.</span> <span class="sentence" data-start="489.570" data-end="491.530" id="sentence-133">This is very friendly.</span> <span class="sentence" data-start="491.530" data-end="492.530" id="sentence-134">Very friendly.</span> <span class="sentence" data-start="492.530" data-end="493.530" id="sentence-135">I love this.</span> <span class="sentence" data-start="493.530" data-end="495.730" id="sentence-136">Or you might use it when talking about completing overdue work.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="131">내일 커피 한잔 할 수 있어?</span> <span class="tsentence" data-sentence="132">당신의 새로운 역할이 어떻게 진행되고 있는지 알 수 있으면 좋겠습니다.</span> <span class="tsentence" data-sentence="133">이건 매우 친절합니다.</span> <span class="tsentence" data-sentence="134">매우 친절합니다.</span> <span class="tsentence" data-sentence="135">정말 사랑해요</span> <span class="tsentence" data-sentence="136">또는 늦은 일을 완료하는 것에 대해 이야기 할 때 사용할 수도 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="495.730" data-end="504.270" id="sentence-137">Like you said, we are behind schedule so the team will need to work extra hours this week to catch up on the outstanding tasks or just say to catch up.</span> <span class="sentence" data-start="504.270" data-end="509.570" id="sentence-138">Just means you&#x27;re behind and you need to figure out what you have to, like us with our lists, right?</span> <span class="sentence" data-start="509.570" data-end="513.930" id="sentence-139">We need to catch up by crossing a few things off those lists instead of just adding more.</span> <span class="sentence" data-start="513.930" data-end="515.300" id="sentence-140">Yes.</span> <span class="sentence" data-start="515.300" data-end="516.300" id="sentence-141">Exactly.</span> <span class="sentence" data-start="516.300" data-end="517.300" id="sentence-142">Exactly.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="137">당신이 말했듯이, 우리는 스케줄에 뒤떨어졌기 때문에 팀이 이 주에 추가로 일해야 합니다. 미루어 놓은 작업을 따라잡기 위해 또는 그냥 따라잡으라고 말해주세요.</span> <span class="tsentence" data-sentence="138">그냥 당신이 뒤쳐지고 우리가 리스트를 가지고 있는 것처럼 뭘 해야 하는지 알아내야 한다는 뜻이죠?</span> <span class="tsentence" data-sentence="139">그 목록에서 몇 가지를 더 추가하는 대신 따라잡아야 합니다.</span> <span class="tsentence" data-sentence="140">- 그래요</span> <span class="tsentence" data-sentence="141">- 맞아요</span> <span class="tsentence" data-sentence="142">- 맞아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="517.300" data-end="518.740" id="sentence-143">Do you check off?</span> <span class="sentence" data-start="518.740" data-end="519.740" id="sentence-144">Do you cross out?</span> <span class="sentence" data-start="519.740" data-end="520.940" id="sentence-145">What do you do?</span> <span class="sentence" data-start="520.940" data-end="522.800" id="sentence-146">I usually check off in notes.</span> <span class="sentence" data-start="522.800" data-end="527.420" id="sentence-147">You can have that be a little like checklist and I can tap it and it does a little check mark.</span> <span class="sentence" data-start="527.420" data-end="530.130" id="sentence-148">It is quite satisfying to finally check something off.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="143">체크 아웃해?</span> <span class="tsentence" data-sentence="144">횡단하는 거야?</span> <span class="tsentence" data-sentence="145">뭐하는 거야?</span> <span class="tsentence" data-sentence="146">저는 보통 메모를 확인합니다.</span> <span class="tsentence" data-sentence="147">체크리스트처럼 만들 수 있고, 제가 탭하면 작은 체크마크를 찍을 수 있습니다.</span> <span class="tsentence" data-sentence="148">마침내 무언가를 확인하는 것은 꽤 만족스럽습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="530.130" data-end="531.130" id="sentence-149">It is.</span> <span class="sentence" data-start="531.130" data-end="535.690" id="sentence-150">And then you&#x27;re just making it just continuous.</span> <span class="sentence" data-start="535.690" data-end="540.930" id="sentence-151">Would you say that you&#x27;re good at keeping track of all the kids, of all your kids activities?</span> <span class="sentence" data-start="540.930" data-end="542.290" id="sentence-152">It must be hard because you have four of them.</span> <span class="sentence" data-start="542.290" data-end="544.250" id="sentence-153">So how do you do that?</span> <span class="sentence" data-start="544.250" data-end="547.330" id="sentence-154">I use my Google calendar on my phone for everything.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="149">- 그래요</span> <span class="tsentence" data-sentence="150">그리고 당신은 그냥 그것을 연속적으로 만들고 있습니다.</span> <span class="tsentence" data-sentence="151">당신은 모든 아이들을 잘 추적할 수 있다고 말할 수 있을까요?</span> <span class="tsentence" data-sentence="152">네 명이 있기 때문에 힘들어야 합니다.</span> <span class="tsentence" data-sentence="153">그럼 어떻게 해야 할까요?</span> <span class="tsentence" data-sentence="154">저는 모든 일에 구글 캘린더를 휴대폰에 사용합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="547.330" data-end="551.170" id="sentence-155">But sometimes I&#x27;ll drop the ball.</span> <span class="sentence" data-start="551.170" data-end="560.090" id="sentence-156">Sometimes I&#x27;ll either have it on my calendar, but I just won&#x27;t look at my calendar for an hour or two and just miss an appointment or miss something that definitely happens.</span> <span class="sentence" data-start="560.090" data-end="561.090" id="sentence-157">But I try to stay organized.</span> <span class="sentence" data-start="561.090" data-end="562.410" id="sentence-158">I try to look at it often.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="155">하지만 가끔은 공을 떨어뜨리죠.</span> <span class="tsentence" data-sentence="156">가끔은 내 달력에는 적혀있지만 한두시간 동안 달력을 보지 않고 약속을 놓치지 않거나 확실하게 일어나는 일을 놓치지 않을 겁니다.</span> <span class="tsentence" data-sentence="157">하지만 저는 조직적으로 일하려고 노력합니다.</span> <span class="tsentence" data-sentence="158">저는 자주 보려고 합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="562.410" data-end="570.330" id="sentence-159">I&#x27;ve been setting reminders more on my phone, setting alarms so that I don&#x27;t miss anything because I do want to be dependable and reliable and I don&#x27;t.</span> <span class="sentence" data-start="570.330" data-end="573.970" id="sentence-160">I really hate when I&#x27;m either late or miss something entirely.</span> <span class="sentence" data-start="573.970" data-end="574.970" id="sentence-161">So I try to be.</span> <span class="sentence" data-start="574.970" data-end="575.970" id="sentence-162">What about you?</span> <span class="sentence" data-start="575.970" data-end="578.140" id="sentence-163">Are you good at that?</span> <span class="sentence" data-start="578.140" data-end="581.460" id="sentence-164">Yeah, I&#x27;m good at it, but I think I need to be better.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="159">저는 휴대폰에 더 많은 상기제를 설정하고, 알람을 설정하여 아무것도 놓치지 않으려고 했습니다. 왜냐하면 저는 신뢰할 수 있고 신뢰할 수 있는 사람이 되고 싶었기 때문입니다.</span> <span class="tsentence" data-sentence="160">내가 늦거나 뭔가 완전히 놓칠 때 정말 싫어.</span> <span class="tsentence" data-sentence="161">그래서 저는 그렇게 하려고 노력합니다.</span> <span class="tsentence" data-sentence="162">그럼 너?</span> <span class="tsentence" data-sentence="163">잘 해냈어?</span> <span class="tsentence" data-sentence="164">그래, 잘하고 있지만 더 잘해야 한다고 생각합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="581.460" data-end="589.500" id="sentence-165">Dan always says you have to actually put it on the calendar because we have a shared Google calendar and I very rarely will put anything on that calendar.</span> <span class="sentence" data-start="589.500" data-end="592.860" id="sentence-166">So I&#x27;ll tell him, oh, we have this on this day and he&#x27;s like, well, did you put it on the calendar?</span> <span class="sentence" data-start="592.860" data-end="594.860" id="sentence-167">I don&#x27;t know about it.</span> <span class="sentence" data-start="595.860" data-end="598.860" id="sentence-168">Why do we have a shared calendar if you&#x27;re not going to use it, Michelle?</span> <span class="sentence" data-start="598.860" data-end="599.860" id="sentence-169">Right.</span> <span class="sentence" data-start="599.860" data-end="600.860" id="sentence-170">He always does it.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="165">댄은 항상 우리가 공유하는 구글 캘린더를 가지고 있기 때문에 실제로 달력에 넣어야 한다고 말합니다. 저는 거의 그 달력에 아무것도 넣지 않습니다.</span> <span class="tsentence" data-sentence="166">그래서 제가 그에게 이렇게 말하죠. &quot;오늘날 이 일을 하고 있는데, 그가 말하길, 음, 당신은 그것을 일정에 넣었나요?&quot;</span> <span class="tsentence" data-sentence="167">나도 몰라요</span> <span class="tsentence" data-sentence="168">만약 당신이 그것을 사용하지 않는다면 왜 우리가 공유한 달력을 가지고 있지, 미셸?</span> <span class="tsentence" data-sentence="169">네, 맞아요</span> <span class="tsentence" data-sentence="170">그는 항상 그렇게 합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="600.860" data-end="606.220" id="sentence-171">I always get all these alerts of all the things on his end that we need to be aware of.</span> <span class="sentence" data-start="606.220" data-end="613.620" id="sentence-172">But yeah, what happens, even just the other day, I was thinking, okay, I&#x27;m going to be very responsible and I&#x27;m going to start putting things on the calendar.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="171">항상 우리가 알아야 할 모든 것들에 대한 경고를 받습니다.</span> <span class="tsentence" data-sentence="172">하지만 예, 무슨 일이 벌어지는지, 그 어느 날만 해도, 저는 생각했어요, 괜찮아요, 저는 매우 책임질 것이고, 저는 일정을 시작하게 될 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="613.620" data-end="623.460" id="sentence-173">I put it on the calendar and a couple of minutes later, I realized that I actually have to change that appointment because there was another appointment at that time and I didn&#x27;t know because it wasn&#x27;t on the calendar.</span> <span class="sentence" data-start="624.060" data-end="626.060" id="sentence-174">Yeah, so now I have another task.</span> <span class="sentence" data-start="626.060" data-end="631.460" id="sentence-175">So it&#x27;s like I was so proud of myself for doing that task and now I have to procrastinate on another task.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="173">저는 그것을 캘린더에 넣었고 몇 분 후에, 그 약속을 바꿔야 한다는 것을 깨달았습니다. 왜냐하면 그 당시 또 다른 약속이 있었기 때문입니다. 그리고 제가 몰랐습니다. 그것은 캘린드로 기록되지 않았기 때문입니다.</span> <span class="tsentence" data-sentence="174">그래, 이제 또 다른 임무가 있어요.</span> <span class="tsentence" data-sentence="175">그래서 저는 그 일을 하는 것에 대해 너무 자랑스러워했고 이제 다른 작업을 연기해야 합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="631.460" data-end="639.700" id="sentence-176">It&#x27;s going to get harder and harder as they get older and they&#x27;re in all kinds of sports and activities and appointments and oh, man, you&#x27;re in for it, Michelle.</span> <span class="sentence" data-start="639.700" data-end="640.700" id="sentence-177">You&#x27;ve got it.</span> <span class="sentence" data-start="640.700" data-end="641.700" id="sentence-178">You&#x27;ve got this.</span> <span class="sentence" data-start="641.700" data-end="642.700" id="sentence-179">That&#x27;s all right.</span> <span class="sentence" data-start="642.700" data-end="643.700" id="sentence-180">Yeah.</span> <span class="sentence" data-start="643.700" data-end="644.700" id="sentence-181">So all right.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="176">나이가 들수록 더 힘들게 될 겁니다. 그들은 모든 종류의 스포츠와 활동과 약속에 참여하고 있습니다. 그리고 오, 남자, 당신은 그것을 위해, 미셸.</span> <span class="tsentence" data-sentence="177">- 알았어</span> <span class="tsentence" data-sentence="178">이럴 수 있어</span> <span class="tsentence" data-sentence="179">괜찮아요</span> <span class="tsentence" data-sentence="180">- 그래요</span> <span class="tsentence" data-sentence="181">그럼 괜찮아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="644.700" data-end="645.700" id="sentence-182">Let&#x27;s do our role play though here.</span> <span class="sentence" data-start="645.700" data-end="647.700" id="sentence-183">So Aubrey, you and I here are coworkers.</span> <span class="sentence" data-start="647.700" data-end="649.700" id="sentence-184">So I will start us out.</span> <span class="sentence" data-start="649.700" data-end="650.700" id="sentence-185">Okay.</span> <span class="sentence" data-start="650.700" data-end="651.700" id="sentence-186">How&#x27;s the new project going?</span> <span class="sentence" data-start="652.700" data-end="654.700" id="sentence-187">Pretty well, but I missed yesterday&#x27;s team meeting.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="182">하지만 여기서 우리의 역할 플레이를 해봅시다.</span> <span class="tsentence" data-sentence="183">오브리, 우린 직장 동료야</span> <span class="tsentence" data-sentence="184">그래서 시작하겠습니다.</span> <span class="tsentence" data-sentence="185">- 알았어</span> <span class="tsentence" data-sentence="186">새로운 프로젝트가 어떻게 진행되고 있나요?</span> <span class="tsentence" data-sentence="187">꽤 괜찮아, 하지만 어제 팀 회의를 놓쳤어요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="654.700" data-end="656.700" id="sentence-188">Could you catch me up on what I missed?</span> <span class="sentence" data-start="656.700" data-end="657.700" id="sentence-189">Oh, sure.</span> <span class="sentence" data-start="657.700" data-end="662.700" id="sentence-190">We discussed the new marketing strategy and the client wants us to finish the presentation by Friday.</span> <span class="sentence" data-start="662.700" data-end="663.700" id="sentence-191">Got it.</span> <span class="sentence" data-start="663.700" data-end="664.700" id="sentence-192">Thanks.</span> <span class="sentence" data-start="664.700" data-end="667.700" id="sentence-193">I have another meeting in five minutes, but I&#x27;ll catch you up later on the progress I&#x27;ve made with the project.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="188">내가 놓친 것에 대해 알아낼 수 있을까요?</span> <span class="tsentence" data-sentence="189">오, 물론.</span> <span class="tsentence" data-sentence="190">우리는 새로운 마케팅 전략을 논의했고 고객이 금요일까지 프레젠테이션을 끝낼 것을 원합니다.</span> <span class="tsentence" data-sentence="191">알았어</span> <span class="tsentence" data-sentence="192">- 고마워요</span> <span class="tsentence" data-sentence="193">5분 후에 또 다른 회의가 있어요. 하지만 프로젝트 진행에 대해 나중에 얘기할게요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="667.700" data-end="668.870" id="sentence-194">All right.</span> <span class="sentence" data-start="668.870" data-end="669.870" id="sentence-195">Sounds good.</span> <span class="sentence" data-start="669.870" data-end="671.870" id="sentence-196">Let&#x27;s catch up over lunch sometime soon.</span> <span class="sentence" data-start="671.870" data-end="672.870" id="sentence-197">That would be great.</span> <span class="sentence" data-start="672.870" data-end="673.870" id="sentence-198">See you later.</span> <span class="sentence" data-start="673.870" data-end="674.870" id="sentence-199">Okay.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="194">- 알았어</span> <span class="tsentence" data-sentence="195">잘 들리네요</span> <span class="tsentence" data-sentence="196">금방 점심식사를 할게요</span> <span class="tsentence" data-sentence="197">정말 멋져요</span> <span class="tsentence" data-sentence="198">나중에 보자</span> <span class="tsentence" data-sentence="199">- 알았어</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="674.870" data-end="675.870" id="sentence-200">Perfect.</span> <span class="sentence" data-start="675.870" data-end="676.870" id="sentence-201">We&#x27;ve got all of them here.</span> <span class="sentence" data-start="676.870" data-end="679.870" id="sentence-202">Started with me saying, oh, I missed yesterday&#x27;s meeting.</span> <span class="sentence" data-start="679.870" data-end="680.870" id="sentence-203">Can you catch me up on what I missed?</span> <span class="sentence" data-start="680.870" data-end="683.870" id="sentence-204">So same meaning as fill me in on, right?</span> <span class="sentence" data-start="683.870" data-end="685.870" id="sentence-205">I could be like, oh, fill me in on what I missed.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="200">완벽하네</span> <span class="tsentence" data-sentence="201">우리 모두 여기 있어요</span> <span class="tsentence" data-sentence="202">어제의 회의를 놓쳤어요</span> <span class="tsentence" data-sentence="203">내가 놓친 것에 대해 알아낼 수 있나요?</span> <span class="tsentence" data-sentence="204">그 뜻은 나에게 알려주는 것과 같죠?</span> <span class="tsentence" data-sentence="205">내가 놓친 것에 대해 말해줘</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="685.870" data-end="686.870" id="sentence-206">Catch me up on what I missed.</span> <span class="sentence" data-start="686.870" data-end="688.300" id="sentence-207">Right.</span> <span class="sentence" data-start="688.300" data-end="689.300" id="sentence-208">Exactly.</span> <span class="sentence" data-start="689.300" data-end="697.300" id="sentence-209">Um, and then you said, um, I have another meeting in five minutes, but I&#x27;ll catch you up later on the progress I&#x27;ve made with the project.</span> <span class="sentence" data-start="697.300" data-end="700.300" id="sentence-210">This is very natural native.</span> <span class="sentence" data-start="700.300" data-end="702.300" id="sentence-211">It&#x27;s not super formal, but it does work at work.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="206">내가 놓친 걸 찾아봐</span> <span class="tsentence" data-sentence="207">네, 맞아요</span> <span class="tsentence" data-sentence="208">- 맞아요</span> <span class="tsentence" data-sentence="209">그리고 5분 후에 또 다른 회의가 있다고 하셨죠. 하지만 프로젝트 진행에 대해 나중에 얘기할게요.</span> <span class="tsentence" data-sentence="210">이것은 매우 자연스러운 토착입니다.</span> <span class="tsentence" data-sentence="211">형식적이지는 않지만 직장에서는 효과가 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="702.300" data-end="703.300" id="sentence-212">We use this, right?</span> <span class="sentence" data-start="703.300" data-end="706.300" id="sentence-213">To say like, I&#x27;ll give you the details later.</span> <span class="sentence" data-start="706.300" data-end="709.300" id="sentence-214">And then you said, oh, let&#x27;s catch up over lunch sometime soon.</span> <span class="sentence" data-start="709.300" data-end="712.300" id="sentence-215">And this is probably the most common use of catch up.</span> <span class="sentence" data-start="712.300" data-end="714.300" id="sentence-216">We say this all the time.</span> <span class="sentence" data-start="714.300" data-end="716.300" id="sentence-217">It means like, let&#x27;s meet and chat.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="212">이걸 사용하잖아?</span> <span class="tsentence" data-sentence="213">좀 더 자세히 알려드리겠습니다.</span> <span class="tsentence" data-sentence="214">그리고 당신은, 오, 우리가 곧 점심에 따라 잡을 수 있다고 말했다.</span> <span class="tsentence" data-sentence="215">그리고 이것은 아마도 가장 흔한 발걸음입니다.</span> <span class="tsentence" data-sentence="216">우리는 항상 이런 말을 합니다.</span> <span class="tsentence" data-sentence="217">즉, 만나서 얘기해 보자고.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="716.300" data-end="722.300" id="sentence-218">Um, even if, especially if we haven&#x27;t seen someone for a while, be like, oh, we need to catch up.</span> <span class="sentence" data-start="722.300" data-end="726.300" id="sentence-219">But with coworkers, it could be just a few days and you&#x27;re like, okay, let&#x27;s catch up over lunch.</span> <span class="sentence" data-start="726.300" data-end="729.300" id="sentence-220">Cause there&#x27;s so much information that happens in a day.</span> <span class="sentence" data-start="729.300" data-end="730.480" id="sentence-221">Yeah.</span> <span class="sentence" data-start="730.480" data-end="731.480" id="sentence-222">Yeah.</span> <span class="sentence" data-start="731.480" data-end="732.480" id="sentence-223">Exactly.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="218">심지어, 특히 우리가 한동안 누군가를 보지 못했을 때에도, 우리는 따라잡아야 합니다.</span> <span class="tsentence" data-sentence="219">하지만 직장 동료들만 있으면 몇일일일 수도 있고, 점심시간에 만나면 되죠.</span> <span class="tsentence" data-sentence="220">왜냐하면 하루 동안 많은 정보가 일어나고 있기 때문입니다.</span> <span class="tsentence" data-sentence="221">- 그래요</span> <span class="tsentence" data-sentence="222">- 그래요</span> <span class="tsentence" data-sentence="223">- 맞아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="732.480" data-end="734.480" id="sentence-224">Um, and would you say, here&#x27;s a question.</span> <span class="sentence" data-start="734.480" data-end="743.480" id="sentence-225">We talk a lot about how sometimes if you repeat something too often, it sounds like in a role play in one conversation, it sounds a little bit awkward.</span> <span class="sentence" data-start="743.480" data-end="745.480" id="sentence-226">I don&#x27;t, I didn&#x27;t feel that here, right?</span> <span class="sentence" data-start="745.480" data-end="749.480" id="sentence-227">Because they&#x27;re not exactly the same, but we did say catch up a lot.</span> <span class="sentence" data-start="749.480" data-end="751.480" id="sentence-228">Yeah, I didn&#x27;t feel it either.</span> <span class="sentence" data-start="751.480" data-end="754.480" id="sentence-229">I think because they all have such different meanings.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="224">질문 하나 드리겠습니다.</span> <span class="tsentence" data-sentence="225">우리가 자주 얘기하는 것은 때때로 너무 자주 반복하면 마치 한 대화에서 역할을 하는 것처럼 들릴 때 약간 어색하다는 것입니다.</span> <span class="tsentence" data-sentence="226">여기 그런 느낌이 들지 않아?</span> <span class="tsentence" data-sentence="227">왜냐하면 그들은 정확히 같지는 않지만 우리는 많은 것을 잡을 수 있다고 말했습니다.</span> <span class="tsentence" data-sentence="228">나도 못 느꼈어</span> <span class="tsentence" data-sentence="229">저는 이 모든 단어들이 서로 다른 의미를 가지고 있기 때문이라고 생각합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="754.480" data-end="755.480" id="sentence-230">This often happens.</span> <span class="sentence" data-start="755.480" data-end="758.480" id="sentence-231">We&#x27;ll have this one phrasal verb mean all of these different things.</span> <span class="sentence" data-start="758.480" data-end="765.480" id="sentence-232">And you might end up using it in a conversation multiple times and native speakers wouldn&#x27;t even notice because they all have a different meaning.</span> <span class="sentence" data-start="765.480" data-end="766.780" id="sentence-233">Yeah.</span> <span class="sentence" data-start="766.780" data-end="767.780" id="sentence-234">Yeah.</span> <span class="sentence" data-start="767.780" data-end="771.780" id="sentence-235">So guys, this sounded definitely a okay to us.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="230">이런 일이 종종 일어납니다.</span> <span class="tsentence" data-sentence="231">우리는 이 하나의 문장적 동사가 모든 다른 것들을 의미하게 될 것입니다.</span> <span class="tsentence" data-sentence="232">대화에서 여러 번 사용하게 될 수도 있고, 모국어가 알아차리지 않을 수도 있습니다. 왜냐하면 모두 다른 의미를 가지고 있기 때문입니다.</span> <span class="tsentence" data-sentence="233">- 그래요</span> <span class="tsentence" data-sentence="234">- 그래요</span> <span class="tsentence" data-sentence="235">그래서 여러분, 이것은 확실히 우리에게 괜찮은 것 같았습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="771.780" data-end="772.780" id="sentence-236">Yeah.</span> <span class="sentence" data-start="772.780" data-end="781.780" id="sentence-237">Um, check out episode six 59, if you haven&#x27;t heard that yet, that was grapple with this business English vocabulary, another good episode.</span> <span class="sentence" data-start="781.780" data-end="783.780" id="sentence-238">So scroll up and listen to that one.</span> <span class="sentence" data-start="783.780" data-end="784.780" id="sentence-239">Awesome.</span> <span class="sentence" data-start="784.780" data-end="788.780" id="sentence-240">And yes, I&#x27;m excited for you to use these phrasal verbs at work.</span> <span class="sentence" data-start="788.780" data-end="792.780" id="sentence-241">Remember textbooks teach you to be quite formal at work.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="236">- 그래요</span> <span class="tsentence" data-sentence="237">에피소드 6 59를 보세요. 아직 들어보지 않았다면, 이 비즈니스 영어 어휘와 싸웠어요. 또 다른 좋은 에피로드입니다.</span> <span class="tsentence" data-sentence="238">그래서 올라가서 이쪽을 들어보세요.</span> <span class="tsentence" data-sentence="239">정말 멋지네요</span> <span class="tsentence" data-sentence="240">그리고 네, 저는 당신이 이 문장적 동사들을 업무에서 사용하는 것을 기쁘게 생각합니다.</span> <span class="tsentence" data-sentence="241">교과서에서 직장에서 매우 정식으로 일해야 한다는 것을 기억하세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="793.780" data-end="800.780" id="sentence-242">These more idiomatic phrasal verbs are not likely to be in a business English textbook, but you will.</span> <span class="sentence" data-start="800.780" data-end="801.780" id="sentence-243">We do use them at work.</span> <span class="sentence" data-start="801.780" data-end="809.780" id="sentence-244">You will be able to use them to build relationships, to bring down that wall of formality and be a little less formal with coworkers.</span> <span class="sentence" data-start="809.780" data-end="813.020" id="sentence-245">So we recommend try these out at work.</span> <span class="sentence" data-start="813.020" data-end="814.020" id="sentence-246">Definitely.</span> <span class="sentence" data-start="814.020" data-end="815.020" id="sentence-247">All right, Aubrey.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="242">이 더 어휘적인 문장 동사는 비즈니스 영어 교과서에는 없을 가능성이 높지만, 당신은 할 것입니다.</span> <span class="tsentence" data-sentence="243">우리는 직장에서 그것들을 사용합니다.</span> <span class="tsentence" data-sentence="244">이를 통해 관계를 구축하고 형식주의의 벽을 무너뜨릴 수 있고 동료들과는 좀 덜 형식적이 될 수 있습니다.</span> <span class="tsentence" data-sentence="245">그래서 우리는 이것을 직장에서 시도하는 것을 권장합니다.</span> <span class="tsentence" data-sentence="246">확실히.</span> <span class="tsentence" data-sentence="247">좋아, 오브리</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="815.020" data-end="816.020" id="sentence-248">I&#x27;m glad we talked about this today.</span> <span class="sentence" data-start="816.020" data-end="817.020" id="sentence-249">Let&#x27;s catch up soon.</span> <span class="sentence" data-start="817.020" data-end="818.020" id="sentence-250">Yes.</span> <span class="sentence" data-start="818.020" data-end="819.020" id="sentence-251">Let&#x27;s catch up soon.</span> <span class="sentence" data-start="819.020" data-end="820.020" id="sentence-252">All right.</span> <span class="sentence" data-start="820.020" data-end="821.020" id="sentence-253">See you guys next time.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="248">오늘 이 문제에 대해 얘기한게 다행입니다.</span> <span class="tsentence" data-sentence="249">조만간 만나보죠</span> <span class="tsentence" data-sentence="250">- 그래요</span> <span class="tsentence" data-sentence="251">조만간 만나보죠</span> <span class="tsentence" data-sentence="252">- 알았어</span> <span class="tsentence" data-sentence="253">다음번에 보자</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="821.020" data-end="826.330" id="sentence-254">All right.</span> <span class="sentence" data-start="826.330" data-end="832.330" id="sentence-255">Thanks for listening to Business English, a podcast just for you, the high achieving global professional.</span> <span class="sentence" data-start="832.330" data-end="834.330" id="sentence-256">Want more from All Ears English?</span> <span class="sentence" data-start="834.330" data-end="840.330" id="sentence-257">Don&#x27;t miss our biggest and best podcast with 8 million monthly downloads.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="254">- 알았어</span> <span class="tsentence" data-sentence="255">비즈니스 영어를 들어주셔서 감사합니다. 이 포드캐스트는 여러분, 높은 성과를 거둔 글로벌 전문가들을 위한 것입니다.</span> <span class="tsentence" data-sentence="256">&#x27;올 오어스 영어&#x27;에서 더 많은 것을 원하십니까?</span> <span class="tsentence" data-sentence="257">월 8백만 다운로드를 가진 가장 크고 최고의 팟캐스트를 놓치지 마세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="840.330" data-end="852.330" id="sentence-258">Just search for the All Ears English podcast and hit follow to get four new episodes per week on fluency, American culture, grammar, and so much more, or tap the link in the show notes.</span> <span class="sentence" data-start="852.330" data-end="858.330" id="sentence-259">Remember, we believe in connection, not perfection when it comes to learning English.</span> <span class="sentence" data-start="858.330" data-end="862.330" id="sentence-260">Follow the All Ears English podcast now.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="258">All Ears 영어 팟캐스트를 검색하고 다음을 클릭하면 유창성, 미국 문화, 문법 등에 대한 일주일에 4개의 새로운 에피소드를 얻을 수 있습니다.</span> <span class="tsentence" data-sentence="259">기억하세요, 우리는 영어를 배우는 데 있어서 완벽성을 믿는 것이 아니라 연결성을 믿습니다.</span> <span class="tsentence" data-sentence="260">이제 모든 귀의 영어 팟캐스트를 보세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="862.330" data-end="876.820" id="sentence-261">When the holidays start to feel a bit repetitive, reach for a Sprite Winter Spiced Cranberry and put your twist on tradition.</span> <span class="sentence" data-start="876.820" data-end="879.970" id="sentence-262">A bold cranberry and winter spice flavor fusion.</span> <span class="sentence" data-start="879.970" data-end="886.970" id="sentence-263">Sprite Winter Spiced Cranberry is a refreshing way to shake things up this sipping season and only for a limited time.</span> <span class="sentence" data-start="886.970" data-end="888.970" id="sentence-264">Sprite, obey your thirst.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="261">휴일이 되풀이될 때, 스프라이트 윈터 매운 크랜베리를 찾아서 전통을 바꾸세요.</span> <span class="tsentence" data-sentence="262">과감한 크랜베리와 겨울 향신료의 융합입니다.</span> <span class="tsentence" data-sentence="263">스프라이트 윈터 매운 크란베리 (Sprite Winter Spiced Cranberry) 는 한정된 시간 동안만 칵테일을 넣을 수 있는 신선한 방법입니다.</span> <span class="tsentence" data-sentence="264">스프라이트, 목마취를 따르라.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="888.970" data-end="900.010" id="sentence-265">Your kicker missed the extra point, but you&#x27;re getting an extra pizza with a free pizza with orders of $35 or more from Pizza Hut.</span> <span class="sentence" data-start="900.010" data-end="904.010" id="sentence-266">Uber Eats has deals all season long for any occasion.</span> <span class="sentence" data-start="904.010" data-end="912.010" id="sentence-267">Whether you&#x27;re feeding extra guests or you&#x27;re extra hungry, get an extra pizza with a free pizza from Pizza Hut on Uber Eats.</span> <span class="sentence" data-start="912.010" data-end="914.010" id="sentence-268">It&#x27;s not football without food.</span> <span class="sentence" data-start="914.010" data-end="916.010" id="sentence-269">Uber Eats, order now.</span> <span class="sentence" data-start="916.010" data-end="917.010" id="sentence-270">Terms apply.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="265">당신의 발자격자는 추가 포인트를 놓쳤지만 피자 핫에서 35달러 이상의 주문을 가진 무료 피자와 함께 더 많은 피자를 얻을 것입니다.</span> <span class="tsentence" data-sentence="266">우버 이츠는 모든 계절에 거래를 합니다.</span> <span class="tsentence" data-sentence="267">더 많은 손님들을 먹이고 있거나, 더 많은 배고픈 사람이든, Uber Eats에서 피자 핫에서 무료 피자와 함께 더 많은 피자를 얻으세요.</span> <span class="tsentence" data-sentence="268">음식이 없으면 축구가 아닙니다.</span> <span class="tsentence" data-sentence="269">우버 이츠, 당장 주문해</span> <span class="tsentence" data-sentence="270">조건이 적용됩니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="917.010" data-end="919.010" id="sentence-271">Product availability varies by region.</span> <span class="sentence" data-start="919.010" data-end="920.010" id="sentence-272">See app for details.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="271">제품 사용량은 지역에 따라 다릅니다.</span> <span class="tsentence" data-sentence="272">자세한 내용은 앱을 참조하십시오.</span></div></div>
+        </div>
+
+        <div class="footer">
+            本集英文原文出自 <a href="https://www.allearsenglish.com/fluencyscore" target="_blank" rel="noopener">allearsenglish.com</a>（2026-12-20），各语种译文由机器生成，仅供学习参考。
+        </div>
+    </div>
+
+    <div class="lang-fab" id="langFab"><div class="lang-fab-menu" id="langFabMenu"><button class="lang-fab-item active" data-lang="ko" data-flag="🇰🇷"><span class="f">🇰🇷</span><span class="n">한국어</span></button></div><button class="lang-fab-btn" id="langFabBtn" aria-label="切换语言">🇰🇷</button></div>
+
+    <script>
+        const audio = document.getElementById('audio');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const speedSelect = document.getElementById('speedSelect');
+        const progressEl = document.getElementById('progress');
+        const sentences = document.querySelectorAll('.sentence');
+
+        let currentLang = 'ko';
+        let activeSentenceIndex = -1;
+        let activeParagraph = null;  // 当前亮起的段落，只在段落切换时才滚动页面
+
+        // 格式化时间
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // 更新进度显示
+        function updateProgress() {
+            progressEl.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration || 0)}`;
+        }
+
+        // 预缓存句子时间轴
+        const sentenceTimes = Array.from(sentences, s => ({
+            start: parseFloat(s.dataset.start),
+            end: parseFloat(s.dataset.end),
+        }));
+
+        // 句间空隙超过这个秒数视为广告/无文本片段（实测一集里最长有 30 多秒）
+        const LONG_GAP = 8;
+        let gapMode = false;
+
+        // 高亮当前句子：一旦某句开始就保持高亮，直到下一句开始（不因停顿/时间空隙闪失）
+        function highlightSentence(time) {
+            let newIndex = -1;
+            for (let i = 0; i < sentenceTimes.length; i++) {
+                if (time >= sentenceTimes[i].start) {
+                    newIndex = i;
+                } else {
+                    break;
+                }
+            }
+
+            // 驻留策略只适用于短停顿；长空隙里继续亮着旧句会让读者以为进度坏了，
+            // 此时改亮「下一句所在段落」并标出提示条。必须当前句已读完（再给 1.5s
+            // 余量，句子 end 是按字数估算的）且下一句还远着，才算空隙；否则一句长句
+            // 会被当成空隙，读到哪里就提前报错。
+            const cur = newIndex >= 0 ? sentenceTimes[newIndex] : null;
+            const nxt = newIndex + 1 < sentenceTimes.length ? sentenceTimes[newIndex + 1] : null;
+            const inGap = !!(nxt && (!cur || time > cur.end + 1.5) && nxt.start - time > LONG_GAP);
+
+            // 当前句未变化且空隙状态也没变则什么都不做，保证高亮稳定不闪烁
+            if (newIndex === activeSentenceIndex && inGap === gapMode) return;
+
+            activeSentenceIndex = newIndex;
+            gapMode = inGap;
+
+            sentences.forEach((sent, index) => {
+                sent.classList.toggle('active', index === newIndex && !inGap);
+                sent.classList.toggle('played', index < newIndex || (inGap && index === newIndex));
+            });
+
+            // 译文里正在读的那句同步高亮（与英文句同一 data-sentence）
+            document.querySelectorAll('.tsentence').forEach(t => {
+                const idx = parseInt(t.dataset.sentence, 10);
+                t.classList.toggle('active', idx === newIndex && !inGap);
+                t.classList.toggle('played', idx < newIndex || (inGap && idx === newIndex));
+            });
+
+            // 当前句所在段落整体亮起来（不用 :has()，兼容旧内核）
+            document.querySelectorAll('.paragraph').forEach(p => {
+                p.classList.remove('active');
+                p.classList.remove('gap-next');
+            });
+
+            // 空隙里提前看「要继续的那一句」，正常播放时看当前句
+            const focusIndex = inGap ? newIndex + 1 : newIndex;
+            if (focusIndex !== -1 && sentences[focusIndex]) {
+                const focusSent = sentences[focusIndex];
+                const para = focusSent.closest('.paragraph');
+                if (para) {
+                    if (inGap) para.classList.add('gap-next');
+                    else para.classList.add('active');
+
+                    // 仅在段落切换时滚动，段内句子切换不动页面偏移，避免闪烁
+                    if (para !== activeParagraph) {
+                        focusSent.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        activeParagraph = para;
+                    }
+                }
+            } else {
+                activeParagraph = null;
+            }
+
+            // 翻译不再逐句切换显示，整段可见性由语言标签控制
+        }
+
+        // 播放/暂停
+        playPauseBtn.addEventListener('click', () => {
+            if (audio.paused) {
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            } else {
+                audio.pause();
+                playPauseBtn.textContent = 'Play';
+            }
+        });
+
+        // 速度控制
+        speedSelect.addEventListener('change', () => {
+            audio.playbackRate = parseFloat(speedSelect.value);
+        });
+
+        // 音频时间更新
+        audio.addEventListener('timeupdate', () => {
+            updateProgress();
+            highlightSentence(audio.currentTime);
+        });
+
+        // 音频结束：保留最后一句的高亮，不清除
+        audio.addEventListener('ended', () => {
+            playPauseBtn.textContent = 'Play';
+        });
+
+        // 点击句子跳转
+        sentences.forEach((sent, index) => {
+            sent.addEventListener('click', () => {
+                const start = parseFloat(sent.dataset.start);
+                audio.currentTime = start;
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            });
+        });
+
+        // 语言悬浮按钮：点开列出全部语种，选中后收起；按钮可拖动，fixed 不随页面滚动
+        const langFab = document.getElementById('langFab');
+        if (langFab) {
+            const fabBtn = document.getElementById('langFabBtn');
+            const fabMenu = document.getElementById('langFabMenu');
+            const fabItems = Array.from(fabMenu.querySelectorAll('.lang-fab-item'));
+            const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+            // 初始定位到右下角
+            const pad = 16;
+            langFab.style.left = (window.innerWidth - fabBtn.offsetWidth - pad) + 'px';
+            langFab.style.top = (window.innerHeight - fabBtn.offsetHeight - pad) + 'px';
+
+            const openMenu = (open) => {
+                langFab.classList.toggle('open', open);
+                if (!open) return;
+                // 按四周可用空间决定菜单朝哪边展开，避免被屏幕边缘裁掉
+                const r = langFab.getBoundingClientRect();
+                const above = r.top > 280;
+                fabMenu.style.bottom = above ? '62px' : 'auto';
+                fabMenu.style.top = above ? 'auto' : (fabBtn.offsetHeight + 10) + 'px';
+                const leftAlign = (window.innerWidth - r.right) < 170;
+                fabMenu.style.right = leftAlign ? 'auto' : '0';
+                fabMenu.style.left = leftAlign ? '0' : 'auto';
+            };
+
+            const setLang = (lang, flag) => {
+                currentLang = lang;
+                fabItems.forEach(i => i.classList.toggle('active', i.dataset.lang === lang));
+                fabBtn.textContent = flag;
+                updateLanguageVisibility();
+            };
+
+            fabItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    setLang(item.dataset.lang, item.dataset.flag);
+                    openMenu(false);
+                });
+            });
+
+            // 拖动 vs 点击：用位移阈值区分，超过 5px 视为拖动，否则当点击展开/收起
+            let drag = null;
+            fabBtn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                const r = langFab.getBoundingClientRect();
+                drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false };
+                fabBtn.setPointerCapture(e.pointerId);
+            });
+            fabBtn.addEventListener('pointermove', (e) => {
+                if (!drag) return;
+                const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+                if (!drag.moved && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) drag.moved = true;
+                if (drag.moved) {
+                    const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                    langFab.style.left = clamp(drag.left + dx, 4, window.innerWidth - w - 4) + 'px';
+                    langFab.style.top = clamp(drag.top + dy, 4, window.innerHeight - h - 4) + 'px';
+                }
+            });
+            const endDrag = (e) => {
+                if (!drag) return;
+                const moved = drag.moved;
+                drag = null;
+                try { fabBtn.releasePointerCapture(e.pointerId); } catch (err) {}
+                if (!moved) openMenu(!langFab.classList.contains('open'));
+            };
+            fabBtn.addEventListener('pointerup', endDrag);
+            fabBtn.addEventListener('pointercancel', () => { drag = null; });
+
+            // 点菜单外任意处收起
+            document.addEventListener('click', (e) => {
+                if (!langFab.contains(e.target)) openMenu(false);
+            });
+            // 视口变化时把按钮拉回可视范围，避免拖到窗口外后找不回
+            window.addEventListener('resize', () => {
+                const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                langFab.style.left = clamp(parseFloat(langFab.style.left) || 0, 4, window.innerWidth - w - 4) + 'px';
+                langFab.style.top = clamp(parseFloat(langFab.style.top) || 0, 4, window.innerHeight - h - 4) + 'px';
+            });
+        }
+
+        function updateLanguageVisibility() {
+            // 只显示当前选中语言的整段译文（段落级），英文原文始终可见
+            document.querySelectorAll('.translation').forEach(trans => {
+                const lang = trans.classList[1]; // 第二个 class 是语言码
+                trans.classList.toggle('visible', currentLang !== 'en' && lang === currentLang);
+            });
+        }
+
+        // 初始化
+        updateLanguageVisibility();
+        audio.addEventListener('loadedmetadata', updateProgress);
+    </script>
+    <style id="audio-multi-source-style">
+    .audio-status {
+        display: none;
+        margin-top: 8px;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #8a8f99;
+        word-break: break-all;
+    }
+
+    .audio-status.show {
+        display: block;
+    }
+
+    .audio-status.error {
+        color: #c0392b;
+    }
+    </style>
+<script id="audio-multi-source">
+(function () {
+    // 候选按序尝试：raw 直连最快但逐次随机超时，Pages 稳但实测只有约 10KB/s，
+    // 对象存储接上后排在最前。三个源的失效方式不同，所以要逐个退，而不是只挂一条。
+    var CANDIDATES = ["https://raw.githubusercontent.com/yaojgielts/ielts-site/main/audio/2026-12-20-be-662-catch-up-on-this-business-english-vocabulary.mp3", "https://yaojgielts.github.io/ielts-site/audio/2026-12-20-be-662-catch-up-on-this-business-english-vocabulary.mp3"];
+    var audio = document.getElementById('audio');
+    if (!audio) return;
+
+    var box = document.getElementById('audioStatus');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'audioStatus';
+        box.setAttribute('role', 'status');
+        (audio.parentNode || document.body).appendChild(box);
+    }
+
+    // 只做头部与首帧的按需取数：整集 64kbps 约 8.5MB，开页就全量预拉会把
+    // 下行流量白烧在没点播放的人身上。
+    audio.preload = 'metadata';
+
+    // 挂死的连接既不触发 error 也不触发 end，只能靠计时判定。首字节给 25s：实测 raw
+    // 成功返回时最慢到过 23.6s，设 12s 会把本来能通的源主动判死（第一版就是这么写的）。
+    // 之后每收到一次 progress 就续期，所以慢但还在收字的源不会被掐。
+    var LOAD_TIMEOUT = 25000;
+    var idx = -1;
+    var timer = null;
+    var resumeAt = 0;
+    var wasPlaying = false;
+
+    function hostOf(u) {
+        try { return new URL(u).hostname; } catch (e) { return u; }
+    }
+
+    function setStatus(text, isError) {
+        box.textContent = text || '';
+        box.className = 'audio-status' + (text ? ' show' : '') + (isError ? ' error' : '');
+    }
+
+    function stopWatchdog() {
+        if (timer) { clearTimeout(timer); timer = null; }
+    }
+
+    function armWatchdog() {
+        stopWatchdog();
+        timer = setTimeout(advance, LOAD_TIMEOUT);
+    }
+
+    function uniqueHosts(list) {
+        var seen = [];
+        list.forEach(function (u) {
+            var h = hostOf(u);
+            if (seen.indexOf(h) < 0) seen.push(h);
+        });
+        return seen;
+    }
+
+    function use(i) {
+        idx = i;
+        audio.src = CANDIDATES[i];
+        audio.load();
+        armWatchdog();
+        setStatus(
+            i === 0
+                ? '正在加载：' + hostOf(CANDIDATES[i])
+                : '第 ' + (i + 1) + '/' + CANDIDATES.length + ' 个源重试：' + hostOf(CANDIDATES[i]),
+            false
+        );
+    }
+
+    function advance() {
+        // 已经拿到元数据说明这份源是活的，之后的卡顿属于正常缓冲，不要再换源
+        if (audio.readyState >= 1) { stopWatchdog(); return; }
+        var next = idx + 1;
+        if (next >= CANDIDATES.length) {
+            stopWatchdog();
+            setStatus(
+                '音频取不到：' + uniqueHosts(CANDIDATES).join('、') + ' 都没有响应，稍后重试或刷新页面。',
+                true
+            );
+            return;
+        }
+        // 换源要保住进度和播放意图，否则听到一半遇到超时的学生会被弹回 0:00
+        resumeAt = audio.currentTime || 0;
+        wasPlaying = !audio.paused;
+        use(next);
+    }
+
+    audio.addEventListener('loadedmetadata', function () {
+        stopWatchdog();
+        setStatus('', false);
+        if (wasPlaying && resumeAt > 0 && isFinite(audio.duration) && resumeAt < audio.duration) {
+            audio.currentTime = resumeAt;
+            audio.play().catch(function () { /* 浏览器可能拒绝自动续播，忽略 */ });
+        }
+        resumeAt = 0;
+        wasPlaying = false;
+    });
+
+    // 硬错误（404/403/连接被重置）走这条，和超时共用同一个退避序列
+    audio.addEventListener('error', advance);
+
+    audio.addEventListener('progress', function () {
+        if (idx >= 0 && audio.readyState === 0) armWatchdog();
+    });
+
+    if (!CANDIDATES.length) {
+        setStatus('本集没有可用的音频地址。', true);
+    } else {
+        use(0);
+    }
+})();
+</script>
+</body>
+</html>
