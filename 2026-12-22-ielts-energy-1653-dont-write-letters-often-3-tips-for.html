@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IELTS Energy 1653: Don&#x27;t Write Letters Often? 3 Tips for Your Task 1 Letter</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            /* 不能用 overflow: hidden，否则 .lang-tabs 的 sticky 失效（会被当成滚动容器） */
+            overflow: visible;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .header .meta {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .audio-player {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #eee;
+        }
+
+        audio {
+            width: 100%;
+        }
+
+        .lang-fab {
+            position: fixed;
+            z-index: 100;
+            /* left/top 由脚本初始化到右下角，拖动时实时更新；fixed 故不随页面滚动 */
+        }
+
+        .lang-fab-btn {
+            width: 52px;
+            height: 52px;
+            border: none;
+            border-radius: 50%;
+            background: #667eea;
+            color: #fff;
+            font-size: 24px;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+            touch-action: none;  /* 交给指针事件处理拖动，避免触屏滚动时误拖 */
+            user-select: none;
+        }
+
+        .lang-fab-menu {
+            position: absolute;
+            bottom: 62px;
+            right: 0;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+            padding: 6px;
+            min-width: 150px;
+            display: none;
+        }
+
+        .lang-fab.open .lang-fab-menu {
+            display: block;
+        }
+
+        .lang-fab-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 9px 10px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+            color: #333;
+            text-align: left;
+        }
+
+        .lang-fab-item:hover {
+            background: #f0f0f0;
+        }
+
+        .lang-fab-item.active {
+            background: #667eea;
+            color: #fff;
+        }
+
+        .lang-fab-item .f {
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .paragraph {
+            margin-bottom: 25px;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .paragraph.active {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+            box-shadow: 0 2px 8px rgba(255, 193, 7, 0.2);
+        }
+
+        /* 广告/无文本片段：音频在播但文本里没有对应句子，亮出「即将继续」的那一段，
+           免得高亮停在旧句上看着像卡死 */
+        .paragraph.gap-next {
+            background: #eef2ff;
+            border-left-color: #94a3b8;
+        }
+
+        .paragraph.gap-next::before {
+            content: "广告或无文本片段 · 下面即将继续";
+            display: inline-block;
+            font-size: 12px;
+            color: #64748b;
+            background: #e2e8f0;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-bottom: 8px;
+        }
+
+        .original {
+            font-size: 18px;
+            font-weight: 500;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .sentence {
+            cursor: pointer;
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .sentence.played {
+            opacity: 0.55;
+        }
+
+        .sentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .translation {
+            font-size: 16px;
+            color: #444;
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            line-height: 1.85;
+            display: none;
+        }
+
+        .translation.visible {
+            display: block;
+        }
+
+        .lang-label {
+            display: inline-block;
+            font-size: 12px;
+            color: #888;
+            background: #eceff1;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        .tsentence {
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .tsentence.played {
+            opacity: 0.6;
+        }
+
+        .tsentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .controls {
+            padding: 15px 30px;
+            background: #f8f9fa;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5a6fd6;
+        }
+
+        .btn-secondary {
+            background: #e9ecef;
+            color: #495057;
+        }
+
+        .btn-secondary:hover {
+            background: #dee2e6;
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .speed-control select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .progress {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .footer {
+            padding: 20px 30px 28px;
+            border-top: 1px solid #eee;
+            color: #888;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .footer a {
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 8px;
+            }
+
+            .header, .controls {
+                padding: 12px;
+            }
+
+            /* 窄屏把内容区/段落/译文的左右内边距压到最小，让中英对照尽量一屏放下 */
+            .content {
+                padding: 12px 6px;
+            }
+
+            .paragraph {
+                padding: 10px 6px;
+            }
+
+            .translation {
+                padding: 8px 8px;
+            }
+
+            .original {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>IELTS Energy 1653: Don&#x27;t Write Letters Often? 3 Tips for Your Task 1 Letter</h1>
+            <div class="meta">
+                <span>Source: IELTS Energy</span> |
+                <span>Date: 2026-12-22</span>
+                 | <a href="https://www.allearsenglish.com/myscore" style="color: white;">Original Link</a>
+            </div>
+        </div>
+
+        <div class="audio-player">
+            <!-- 候选地址由脚本逐个赋给 audio.src，不在这里挂多条 <source>：
+                 native source 回退只在「取回硬错误」时前进，而我们实测的失败是连接挂死
+                 （raw 那边 1.8s 到 25s 超时都有可能），浏览器既不报错也不换源，得由脚本
+                 计时判定后主动中断重连，同时才能把「哪个源失败了」显示出来。 -->
+            <audio id="audio" controls>
+                Your browser does not support the audio element.
+            </audio>
+            <div class="audio-status" id="audioStatus" role="status"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-primary" id="playPauseBtn">Play</button>
+            <div class="speed-control">
+                <label>Speed:</label>
+                <select id="speedSelect">
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1" selected>1x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="2">2x</option>
+                </select>
+            </div>
+            <div class="progress" id="progress">0:00 / 0:00</div>
+        </div>
+
+        <div class="content" id="content">
+            <div class="paragraph"><div class="original"><span class="sentence" data-start="0.020" data-end="4.604" id="sentence-0">This is an IELTS Energy Podcast episode 1653.</span> <span class="sentence" data-start="4.604" data-end="7.253" id="sentence-1">Don&#x27;t write letters often.</span> <span class="sentence" data-start="7.253" data-end="10.920" id="sentence-2">Three tips for your task one letter.</span> <span class="sentence" data-start="10.920" data-end="16.629" id="sentence-3">Welcome to the IELTS Energy Podcast from All Ears English.</span> <span class="sentence" data-start="16.629" data-end="29.327" id="sentence-4">Downloaded more than 35 million times with examiner trained IELTS whiz Aubrey Carter and Lindsay McMahon, the English adventurer.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="0">이것은 IELTS 에너지 팟캐스트 1653 에피소드입니다.</span> <span class="tsentence" data-sentence="1">자주 편지를 쓰지 마세요.</span> <span class="tsentence" data-sentence="2">네 임무에 대한 3가지 팁 한 글자</span> <span class="tsentence" data-sentence="3">IELTS 에너지 팟캐스트에 오신 것을 환영합니다.</span> <span class="tsentence" data-sentence="4">시험관 훈련된 IELTS 스탠퍼드 오브리 카터와 영국의 모험가 린세이 맥마온과 함께 3천5백만 번 다운로드되었습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="29.327" data-end="40.450" id="sentence-5">If you are stuck with a low score, our insider method will help you get the score you need to unlock your dreams.</span> <span class="sentence" data-start="40.450" data-end="49.900" id="sentence-6">Get your estimated band score now with our two minute quiz at allearsenglish.com slash my score.</span> <span class="sentence" data-start="49.900" data-end="54.980" id="sentence-7">If you are taking the general IELTS exam, you&#x27;ll need to write a letter on task one.</span> <span class="sentence" data-start="54.980" data-end="63.947" id="sentence-8">Today, we guide you through the strategy to make sure the letter does not bring down your score.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="5">낮은 점수를 받고 있다면, 우리의 내부자 방법은 꿈을 풀기 위해 필요한 점수를 얻는 데 도움이 될 것입니다.</span> <span class="tsentence" data-sentence="6">이제 알레어싱글닷컴에서 2분짜리 퀴즈를 통해</span> <span class="tsentence" data-sentence="7">일반 IELTS 시험에 응시하는 경우 작업 1에 대한 편지를 써야 합니다.</span> <span class="tsentence" data-sentence="8">오늘, 우리는 이 글이 당신의 점수를 떨어뜨리지 않도록 전략을 통해 안내합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="63.947" data-end="65.535" id="sentence-9">Question for you.</span> <span class="sentence" data-start="65.535" data-end="73.942" id="sentence-10">What&#x27;s one thing that you want to be able to do in English in 2027 that feels scary today?</span> <span class="sentence" data-start="73.942" data-end="86.739" id="sentence-11">Fill out our five minute survey and your answers will directly shape our episodes, our courses and our tools at All Ears English in 2027.</span> <span class="sentence" data-start="86.739" data-end="100.003" id="sentence-12">As a thank you, you can enter to win a free virtual meet and greet with the All Ears English host of your choice, Lindsay, Aubrey or Michelle.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="9">질문 좀 해</span> <span class="tsentence" data-sentence="10">2027년에 영어로 할 수 있기를 바라는 것 중 오늘날 무서운 것은 무엇일까요?</span> <span class="tsentence" data-sentence="11">우리의 5분간의 설문조사를 작성하면 여러분의 답변은 2027년 All Ears English에서 우리의 에피소드, 코스 및 도구를 직접적으로 형성할 것입니다.</span> <span class="tsentence" data-sentence="12">감사의 표시로, 당신은 무료 가상 회담에서 승리하고 당신의 선택의 모든 귀 영어 호스트, 린세이, 오브리 또는 미셸을 환영 할 수 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="100.003" data-end="105.514" id="sentence-13">It only takes five minutes and we read every single answer.</span> <span class="sentence" data-start="105.514" data-end="108.783" id="sentence-14">So go over and take the survey now.</span> <span class="sentence" data-start="108.783" data-end="112.146" id="sentence-15">Go to allearsenglish.com slash 2027.</span> <span class="sentence" data-start="112.146" data-end="115.602" id="sentence-16">That&#x27;s allearsenglish.com slash 2027.</span> <span class="sentence" data-start="115.602" data-end="116.910" id="sentence-17">See you there.</span> <span class="sentence" data-start="116.910" data-end="117.365" id="sentence-18">Hello, Lindsay.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="13">5분밖에 걸리지 않고 모든 답을 읽습니다.</span> <span class="tsentence" data-sentence="14">그래서 가서 조사를 해보세요.</span> <span class="tsentence" data-sentence="15">allearsenglish.com에서 slash 2027에 접속하세요.</span> <span class="tsentence" data-sentence="16">그건 allearsenglish.com slash 2027입니다.</span> <span class="tsentence" data-sentence="17">거기서 보자</span> <span class="tsentence" data-sentence="18">안녕, 랜디즈</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="117.365" data-end="117.910" id="sentence-19">How are you today?</span> <span class="sentence" data-start="117.910" data-end="118.544" id="sentence-20">Good, Aubrey.</span> <span class="sentence" data-start="118.544" data-end="119.130" id="sentence-21">How are you?</span> <span class="sentence" data-start="119.130" data-end="119.910" id="sentence-22">Everything good?</span> <span class="sentence" data-start="119.950" data-end="120.900" id="sentence-23">Yes, excellent.</span> <span class="sentence" data-start="120.900" data-end="122.040" id="sentence-24">I have a question.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="19">오늘 어때요?</span> <span class="tsentence" data-sentence="20">잘 됐어, 오브리</span> <span class="tsentence" data-sentence="21">안녕하세요?</span> <span class="tsentence" data-sentence="22">모든 게 괜찮아?</span> <span class="tsentence" data-sentence="23">예, 훌륭합니다.</span> <span class="tsentence" data-sentence="24">궁금한 게 하나 있어</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="122.040" data-end="124.130" id="sentence-25">When did you last write a letter?</span> <span class="sentence" data-start="124.130" data-end="124.943" id="sentence-26">Oh, my gosh.</span> <span class="sentence" data-start="124.943" data-end="127.044" id="sentence-27">I feel like it&#x27;s been 20 years.</span> <span class="sentence" data-start="127.044" data-end="136.330" id="sentence-28">No, more than 20 years, honestly, probably 30 years ago when I maybe I wrote a letter to someone I had a crush on or something in school.</span> <span class="sentence" data-start="136.330" data-end="137.330" id="sentence-29">Right?</span> <span class="sentence" data-start="137.330" data-end="138.923" id="sentence-30">It&#x27;s been decades, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="25">마지막으로 언제 편지를 썼어요?</span> <span class="tsentence" data-sentence="26">오, 신님.</span> <span class="tsentence" data-sentence="27">20년이 지난 것 같아</span> <span class="tsentence" data-sentence="28">아니, 20년 넘게, 솔직히, 아마도 30년 전, 제가 학교에서 사랑에 빠진 누군가에게 편지를 썼을 때.</span> <span class="tsentence" data-sentence="29">맞아요?</span> <span class="tsentence" data-sentence="30">수십 년이 지났죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="138.923" data-end="144.402" id="sentence-31">I filled out thank you cards, but that&#x27;s not a letter to like actually write a letter.</span> <span class="sentence" data-start="144.402" data-end="147.970" id="sentence-32">It&#x27;s been since I was probably like 18, 19 before email.</span> <span class="sentence" data-start="147.970" data-end="148.970" id="sentence-33">Yes, so long.</span> <span class="sentence" data-start="148.970" data-end="152.004" id="sentence-34">And for like my kids, I don&#x27;t know if they&#x27;ve ever written a letter.</span> <span class="sentence" data-start="152.004" data-end="153.610" id="sentence-35">Why would they when they have email?</span> <span class="sentence" data-start="153.610" data-end="154.044" id="sentence-36">It&#x27;s crazy.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="31">감사의 인사를 채웠지만, 그게 글쓰기를 좋아하는 편이 아닙니다.</span> <span class="tsentence" data-sentence="32">메일 전 18살, 19살이 되었을때부터요</span> <span class="tsentence" data-sentence="33">그래, 안녕하세요.</span> <span class="tsentence" data-sentence="34">그리고 제 아이들처럼, 그들이 편지를 썼는지 모르겠어요.</span> <span class="tsentence" data-sentence="35">전자 메일이 있으면 왜 그럴까요?</span> <span class="tsentence" data-sentence="36">미친 짓이야</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="154.044" data-end="156.650" id="sentence-37">Well, then why aren&#x27;t we even talking about letters today, Aubrey?</span> <span class="sentence" data-start="156.650" data-end="166.210" id="sentence-38">This is what makes writing task one so difficult on general training is you have to write a letter and you it&#x27;s probably been a minute since you wrote a letter.</span> <span class="sentence" data-start="166.210" data-end="167.113" id="sentence-39">It&#x27;s been a while.</span> <span class="sentence" data-start="167.113" data-end="172.529" id="sentence-40">So, you know, for IELTS, we have to develop a specific skill set that we may never use again after the test.</span> <span class="sentence" data-start="172.529" data-end="174.635" id="sentence-41">But hey, we want to pass this test, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="37">그럼 왜 오늘 편지를 얘기하지 않죠?</span> <span class="tsentence" data-sentence="38">이것이 글쓰기를 어렵게 만드는 이유입니다. 일반적인 훈련에 있어서, 여러분은 편지를 써야 합니다. 그리고 여러분이 편지를 쓰기 시작한 지 1분 정도가 흘렀을 것입니다.</span> <span class="tsentence" data-sentence="39">시간이 지났어요</span> <span class="tsentence" data-sentence="40">그래서 IELTS에 있어서 우리는 특정 기술을 개발해야 합니다. 시험이 끝나면 다시는 사용하지 않을 수도 있습니다.</span> <span class="tsentence" data-sentence="41">하지만 우린 이 시험을 통과하고 싶어, 그렇죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="174.635" data-end="179.450" id="sentence-42">That&#x27;s why we prepare for the test, for the strategy, for how the examiner is going to grade it.</span> <span class="sentence" data-start="179.450" data-end="180.450" id="sentence-43">Aubrey.</span> <span class="sentence" data-start="180.450" data-end="180.990" id="sentence-44">Exactly.</span> <span class="sentence" data-start="180.990" data-end="190.904" id="sentence-45">So we&#x27;re going to give you three tips today for that general training, writing task one so that you can get the highest score possible on task one.</span> <span class="sentence" data-start="190.904" data-end="195.490" id="sentence-46">Remember, your writing score is an average of task one and task two.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="42">그래서 우리는 시험, 전략, 검사자가 어떻게 평가할 것인지에 대해 준비합니다.</span> <span class="tsentence" data-sentence="43">오브리</span> <span class="tsentence" data-sentence="44">- 맞아요</span> <span class="tsentence" data-sentence="45">그래서 우리는 오늘 여러분에게 일반적인 훈련에 대한 세 가지 팁을 줄 것입니다. 작업 1을 작성하여 작업 1에서 가능한 가장 높은 점수를 얻을 수 있습니다.</span> <span class="tsentence" data-sentence="46">기억하세요, 여러분의 글쓰기 점수는 작업 1과 작업 2의 평균입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="195.490" data-end="200.551" id="sentence-47">Task two is weighted a little bit more, but task one, you only have 20 minutes to write this letter.</span> <span class="sentence" data-start="200.551" data-end="201.614" id="sentence-48">You need to be ready.</span> <span class="sentence" data-start="201.614" data-end="202.930" id="sentence-49">You need to be practicing.</span> <span class="sentence" data-start="202.930" data-end="205.915" id="sentence-50">You cannot just think like, oh, I read emails all the time.</span> <span class="sentence" data-start="205.915" data-end="207.130" id="sentence-51">I can write this letter.</span> <span class="sentence" data-start="207.130" data-end="207.636" id="sentence-52">It&#x27;s easy.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="47">두 번째 작업은 조금 더 무게가 있습니다. 하지만 첫 번째 작업에는 이 편지를 쓰기 위해 20분만 있습니다.</span> <span class="tsentence" data-sentence="48">준비해야 돼</span> <span class="tsentence" data-sentence="49">연습이 필요해</span> <span class="tsentence" data-sentence="50">그냥 이렇게 생각하면 안되는데, 오, 저는 항상 이메일을 읽습니다.</span> <span class="tsentence" data-sentence="51">이 편지를 쓸 수 있어요.</span> <span class="tsentence" data-sentence="52">쉬운 일이야.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="207.636" data-end="213.050" id="sentence-53">So many students get really low scores if they kind of make that assumption and realize it&#x27;s not that easy.</span> <span class="sentence" data-start="213.050" data-end="214.904" id="sentence-54">So don&#x27;t be that person, right?</span> <span class="sentence" data-start="214.904" data-end="220.767" id="sentence-55">So guys, but before we do anything, go ahead and hit the follow button right here on IELTS Energy.</span> <span class="sentence" data-start="220.767" data-end="225.193" id="sentence-56">Our content here on this show is based on 14 years of examiner experience.</span> <span class="sentence" data-start="225.193" data-end="226.210" id="sentence-57">So don&#x27;t miss it.</span> <span class="sentence" data-start="226.210" data-end="229.377" id="sentence-58">Two days a week is how often we publish over here.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="53">많은 학생들이 그런 추측을 한다면 아주 낮은 점수를 얻습니다. 그리고 그것이 그렇게 쉬운 일이 아니라는 것을 깨닫습니다.</span> <span class="tsentence" data-sentence="54">그런 사람이 되지 마요?</span> <span class="tsentence" data-sentence="55">그래서 여러분, 우리가 아무것도 하기 전에 IELTS 에너지에서 바로 다음 버튼을 누르세요.</span> <span class="tsentence" data-sentence="56">이 쇼의 내용은 14년간의 시험생 경험을 바탕으로 합니다.</span> <span class="tsentence" data-sentence="57">그래서 놓치지 마세요.</span> <span class="tsentence" data-sentence="58">일주일에 2일간은 우리가 여기서 얼마나 자주 출판하는지 알 수 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="229.377" data-end="230.010" id="sentence-59">All right?</span> <span class="sentence" data-start="230.130" data-end="230.385" id="sentence-60">Good.</span> <span class="sentence" data-start="230.385" data-end="230.895" id="sentence-61">All right.</span> <span class="sentence" data-start="230.895" data-end="236.302" id="sentence-62">So let&#x27;s first share for the general training exam, your writing task one will always be writing a letter.</span> <span class="sentence" data-start="236.302" data-end="240.230" id="sentence-63">What are some of the types of letters that they might have to write, Lindsay?</span> <span class="sentence" data-start="240.230" data-end="241.250" id="sentence-64">So it&#x27;s interesting.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="59">괜찮아요?</span> <span class="tsentence" data-sentence="60">- 잘했어</span> <span class="tsentence" data-sentence="61">- 알았어</span> <span class="tsentence" data-sentence="62">그래서 먼저 일반적인 훈련 시험에 대해 공유하자면, 당신의 글쓰기 작업은 항상 편지를 쓰는 것입니다.</span> <span class="tsentence" data-sentence="63">그들이 쓸 수 있는 어떤 종류의 편지들이 있을까요?</span> <span class="tsentence" data-sentence="64">그래서 흥미롭습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="241.250" data-end="243.145" id="sentence-65">They feel very practical, right?</span> <span class="sentence" data-start="243.145" data-end="253.330" id="sentence-66">Complaining about a product that you just bought, writing to a friend about a recent trip, requesting information from a company, or maybe even asking a friend for a favor.</span> <span class="sentence" data-start="253.330" data-end="258.307" id="sentence-67">These are all things that you might actually do when you&#x27;re in your target country, right?</span> <span class="sentence" data-start="258.307" data-end="258.915" id="sentence-68">Absolutely.</span> <span class="sentence" data-start="258.915" data-end="259.137" id="sentence-69">Yes.</span> <span class="sentence" data-start="259.137" data-end="263.118" id="sentence-70">And you&#x27;ll notice for each of these letters, it would be very different.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="65">아주 실용적인 느낌이죠?</span> <span class="tsentence" data-sentence="66">방금 구입한 제품에 대해 불평하거나, 최근 여행에 대해 친구에게 편지를 쓰고, 회사로부터 정보를 요청하거나, 심지어 친구에게 용의를 요청하기도 합니다.</span> <span class="tsentence" data-sentence="67">이 모든 것들은 여러분이 목표국에 있을 때 실제로 할 수 있는 것들이죠.</span> <span class="tsentence" data-sentence="68">- 아녜요</span> <span class="tsentence" data-sentence="69">- 그래요</span> <span class="tsentence" data-sentence="70">그리고 여러분은 이 글자마다 매우 다른 것을 알게 될 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="263.118" data-end="271.579" id="sentence-71">The vocabulary you use, the tone you&#x27;re going to use, depending on who you&#x27;re writing to, what you&#x27;re writing about, the letter is going to change a lot.</span> <span class="sentence" data-start="271.579" data-end="278.050" id="sentence-72">So we&#x27;re going to give you three tips, things that you need to do for every letter in order to score seven or higher.</span> <span class="sentence" data-start="278.050" data-end="279.930" id="sentence-73">Okay, I&#x27;m looking forward to this.</span> <span class="sentence" data-start="279.930" data-end="282.327" id="sentence-74">Let&#x27;s get into the very first tip, Aubrey.</span> <span class="sentence" data-start="282.327" data-end="284.382" id="sentence-75">It&#x27;s know your purpose and audience.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="71">여러분이 사용하는 어휘, 여러분이 쓰려고 하는 음색, 누구에게 글을 쓰는지에 따라, 무엇을 쓰고 있는지에 따라, 글은 많이 달라질 것입니다.</span> <span class="tsentence" data-sentence="72">그래서 우리는 당신에게 3가지 팁을 줄 것입니다. 7개 이상의 점수를 얻기 위해 각 글자에 대해 해야 할 것들이죠.</span> <span class="tsentence" data-sentence="73">좋아, 난 이것을 기대한다.</span> <span class="tsentence" data-sentence="74">첫 번째 팁에 들어가자, 오브리.</span> <span class="tsentence" data-sentence="75">그것은 당신의 목적과 관객을 알고 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="284.382" data-end="285.752" id="sentence-76">What do we mean by this?</span> <span class="sentence" data-start="285.752" data-end="291.860" id="sentence-77">Yeah, so before you start writing, identify why you&#x27;re writing the letter and who you&#x27;re writing to, right?</span> <span class="sentence" data-start="291.860" data-end="294.485" id="sentence-78">So there are three different types of letters.</span> <span class="sentence" data-start="294.485" data-end="305.102" id="sentence-79">The first one is formal, where you&#x27;re writing to someone you don&#x27;t know personally, maybe a manager, or a company you might be complaining about something or asking for more information.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="76">무슨 뜻이죠?</span> <span class="tsentence" data-sentence="77">글쓰기 시작하기 전에, 왜 편지를 쓰고 있는지, 누구에게 글을 쓰는지 확인해 보세요.</span> <span class="tsentence" data-sentence="78">그래서 세 가지 다른 종류의 글자가 있습니다.</span> <span class="tsentence" data-sentence="79">첫 번째는 형식적인 것입니다. 여러분이 개인적으로 모르는 사람에게 편지를 쓰는 겁니다. 매니저나 회사에 대해 불평하거나 더 많은 정보를 요청하는 것일 수도 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="305.102" data-end="308.869" id="sentence-80">You likely don&#x27;t know their name, you might just have their title.</span> <span class="sentence" data-start="308.869" data-end="310.810" id="sentence-81">This will be a very formal letter.</span> <span class="sentence" data-start="310.890" data-end="311.235" id="sentence-82">Got it.</span> <span class="sentence" data-start="311.235" data-end="312.567" id="sentence-83">Or it could be semi formal.</span> <span class="sentence" data-start="312.567" data-end="315.328" id="sentence-84">We don&#x27;t want to forget about this one right in between.</span> <span class="sentence" data-start="315.328" data-end="320.210" id="sentence-85">You could be writing to someone that you know in a professional or maybe a familiar context, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="80">당신은 아마도 그들의 이름을 알지 못할 수도 있고, 단지 그들의 타이틀을 가질 수도 있습니다.</span> <span class="tsentence" data-sentence="81">이것은 매우 공식적인 편지일 것입니다.</span> <span class="tsentence" data-sentence="82">알았어</span> <span class="tsentence" data-sentence="83">아니면 준공식일 수도 있습니다.</span> <span class="tsentence" data-sentence="84">우리는 이 중 하나를 잊고 싶지 않습니다.</span> <span class="tsentence" data-sentence="85">전문적인 상황이나 익숙한 상황에서 아는 사람에게 편지를 쓸 수도 있겠죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="320.210" data-end="321.800" id="sentence-86">It&#x27;s not necessarily at work.</span> <span class="sentence" data-start="321.800" data-end="326.570" id="sentence-87">It could be a landlord, a teacher, these are semi professional, semi formal situations.</span> <span class="sentence" data-start="326.890" data-end="327.326" id="sentence-88">Exactly.</span> <span class="sentence" data-start="327.326" data-end="332.771" id="sentence-89">Or even like a neighbor, someone who&#x27;s not a close friend, you wouldn&#x27;t be super informal with them.</span> <span class="sentence" data-start="332.771" data-end="336.909" id="sentence-90">But you also wouldn&#x27;t be as formal as when you&#x27;re writing to like a company.</span> <span class="sentence" data-start="336.909" data-end="339.578" id="sentence-91">So that semi formal register is right in between.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="86">직장에 있는 것도 아니죠.</span> <span class="tsentence" data-sentence="87">집주인이나 교사일 수도 있습니다. 이건 반 전문적이고 반 형식적인 상황입니다.</span> <span class="tsentence" data-sentence="88">- 맞아요</span> <span class="tsentence" data-sentence="89">또는 이웃처럼 가까운 친구가 아닌 사람처럼, 당신은 그들과 비공식적으로 대접하지 않을 것입니다.</span> <span class="tsentence" data-sentence="90">하지만 당신은 회사 좋아하기 위해 글을 쓰는 것처럼 공식적이지 않을 것입니다.</span> <span class="tsentence" data-sentence="91">그래서 그 반정식 레지스터는 바로 그 사이에 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="339.578" data-end="343.662" id="sentence-92">And that can be the trickiest to know like, what vocabulary is semi formal?</span> <span class="sentence" data-start="343.662" data-end="345.186" id="sentence-93">How can I write this letter?</span> <span class="sentence" data-start="345.186" data-end="348.290" id="sentence-94">And then of course, we also have informal letters, right?</span> <span class="sentence" data-start="348.290" data-end="348.613" id="sentence-95">Right.</span> <span class="sentence" data-start="348.613" data-end="348.936" id="sentence-96">Right.</span> <span class="sentence" data-start="348.936" data-end="354.530" id="sentence-97">So for example, yeah, again, writing to someone you know well, right, friend, family member, okay, good.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="92">어떤 어휘가 반정식적인지 알 수 있는 가장 어려운 방법이 아닐까요?</span> <span class="tsentence" data-sentence="93">어떻게 이 편지를 쓸 수 있을까요?</span> <span class="tsentence" data-sentence="94">그리고 물론, 우리는 비공식적인 편지도 가지고 있습니다.</span> <span class="tsentence" data-sentence="95">네, 맞아요</span> <span class="tsentence" data-sentence="96">네, 맞아요</span> <span class="tsentence" data-sentence="97">예를 들어, 네, 다시 말하지만, 잘 아는 사람에게 편지를 쓰는 것, 맞아요, 친구, 가족 구성원, 좋아요, 좋습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="354.570" data-end="354.808" id="sentence-98">Yeah.</span> <span class="sentence" data-start="354.808" data-end="355.950" id="sentence-99">So why does this matter?</span> <span class="sentence" data-start="355.950" data-end="359.330" id="sentence-100">Why does it matter who you&#x27;re writing to and what you&#x27;re writing about?</span> <span class="sentence" data-start="359.490" data-end="360.461" id="sentence-101">Why does it matter?</span> <span class="sentence" data-start="360.461" data-end="367.970" id="sentence-102">I mean, the tone changes, the vocab changes, the greeting, the opening, the closing, all these things need to match that will determine your score.</span> <span class="sentence" data-start="368.540" data-end="368.974" id="sentence-103">Exactly.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="98">- 그래요</span> <span class="tsentence" data-sentence="99">그럼 왜 중요한가?</span> <span class="tsentence" data-sentence="100">누구에 편지를 쓰고 있는지, 무엇에 대해 글을 쓰는지는 왜 중요한가?</span> <span class="tsentence" data-sentence="101">왜 중요한가?</span> <span class="tsentence" data-sentence="102">음색의 변화, 어휘의 변화가, 인사, 개막, 폐막, 이 모든 것들이 일치해야 점수를 결정합니다.</span> <span class="tsentence" data-sentence="103">- 맞아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="368.974" data-end="376.075" id="sentence-104">If you&#x27;re writing to a hotel manager, for example, because you&#x27;re unhappy with your recent stay, you&#x27;ll use a very formal phrasing.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="104">예를 들어, 호텔 매니저에게 편지를 쓰면 최근 체류에 대해 불만을 느끼기 때문에 매우 공식적인 표현을 사용합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="376.075" data-end="394.940" id="sentence-105">And if you&#x27;re writing to a friend, inviting them to a birthday party, then you&#x27;re going to use informal slang and idioms and the examiner is looking for that they&#x27;re looking for either informal vocabulary, if you&#x27;re writing to a friend or someone you should know well, and then much more formal phrasing if you&#x27;re writing to someone you don&#x27;t know.</span> <span class="sentence" data-start="395.180" data-end="395.434" id="sentence-106">Yeah.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="105">만약 여러분이 친구에게 편지를 써서 생일 파티에 초대한다면, 여러분은 비공식적인 문장과 어휘를 사용하게 될 것입니다. 검사자는 그들이 비공정적인 어휘들을 찾고 있는 것을 찾고 있습니다. 여러분이 친구나 잘 아는 사람에게 편지를 쓰고 있다면, 그리고 여러분이 모르는 사람에게 글을 쓰고 있다면 훨씬 더 공식적인 문장을 쓰게 됩니다.</span> <span class="tsentence" data-sentence="106">- 그래요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="395.434" data-end="399.300" id="sentence-107">So before you even write a single sentence, what are you going to do Aubrey?</span> <span class="sentence" data-start="399.820" data-end="403.090" id="sentence-108">Yeah, take one minute to ask yourself two questions.</span> <span class="sentence" data-start="403.090" data-end="404.348" id="sentence-109">Who am I writing to?</span> <span class="sentence" data-start="404.348" data-end="407.933" id="sentence-110">Make sure you&#x27;re clear about who this letter would go to.</span> <span class="sentence" data-start="407.933" data-end="409.820" id="sentence-111">And what do I want to achieve?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="107">한 문장을 쓰기 전에 아우브리를 어떻게 할 거야?</span> <span class="tsentence" data-sentence="108">네, 한분동안 두가지 질문을 해봐</span> <span class="tsentence" data-sentence="109">내가 누구에게 편지를 써야겠어?</span> <span class="tsentence" data-sentence="110">이 편지가 누구에게 전달될 것인지 명확하게 알려주세요.</span> <span class="tsentence" data-sentence="111">그리고 내가 무엇을 성취하고 싶은가?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="410.060" data-end="419.820" id="sentence-112">Because each letter, right, if you&#x27;re complaining about a product, asking for information, those notes that are in the bullet points, it&#x27;s really important that those are covered.</span> <span class="sentence" data-start="420.460" data-end="420.859" id="sentence-113">Love it.</span> <span class="sentence" data-start="420.859" data-end="422.106" id="sentence-114">It&#x27;s just a habit, right?</span> <span class="sentence" data-start="422.106" data-end="423.752" id="sentence-115">Like you said, it&#x27;s just a habit.</span> <span class="sentence" data-start="423.752" data-end="428.740" id="sentence-116">This is a strategy, get used to it, do it in your practice, and it just comes right out on test day.</span> <span class="sentence" data-start="428.860" data-end="430.180" id="sentence-117">Okay, good.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="112">왜냐하면 각각의 글자, 맞습니다. 만약 당신이 제품에 대해 불평하고 정보를 요청한다면, 총알 포인트에 있는 노트들은, 그 내용이 다루어져야 하는 것이 매우 중요합니다.</span> <span class="tsentence" data-sentence="113">사랑해요</span> <span class="tsentence" data-sentence="114">그냥 습관이잖아?</span> <span class="tsentence" data-sentence="115">네가 말했듯이, 그건 그냥 습관일 뿐이야.</span> <span class="tsentence" data-sentence="116">이것은 전략입니다. 익숙해지세요. 연습에서 실행하세요. 시험일 때 바로 나오죠.</span> <span class="tsentence" data-sentence="117">좋아, 괜찮아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="430.220" data-end="430.684" id="sentence-118">Exactly.</span> <span class="sentence" data-start="430.684" data-end="431.264" id="sentence-119">All right.</span> <span class="sentence" data-start="431.264" data-end="433.816" id="sentence-120">Number two, address all three bullet points.</span> <span class="sentence" data-start="433.816" data-end="442.575" id="sentence-121">And equally, right, sometimes we&#x27;re tempted to answer one really fully, and then just one sentence for another one that also will pull down your score.</span> <span class="sentence" data-start="442.575" data-end="448.144" id="sentence-122">So when you look at your task one question, you see a situation followed by three bullet points.</span> <span class="sentence" data-start="448.144" data-end="449.652" id="sentence-123">Don&#x27;t ignore those, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="118">- 맞아요</span> <span class="tsentence" data-sentence="119">- 알았어</span> <span class="tsentence" data-sentence="120">두 번째, 세 개의 총알 포인트를 모두 참조하십시오.</span> <span class="tsentence" data-sentence="121">그리고 똑같이, 맞습니다. 때때로 우리는 한 마디에 완전히 답하는 유혹에 빠집니다. 그리고 그 다음에는 한 문장을 다른 문장으로 바꿔서 점수를 줄일 것입니다.</span> <span class="tsentence" data-sentence="122">그래서 여러분이 하나의 질문을 던질 때, 세 개의 총알 포인트가 따르는 상황을 볼 수 있습니다.</span> <span class="tsentence" data-sentence="123">무시하지 말아요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="449.652" data-end="452.900" id="sentence-124">They tell you exactly what your letter needs to include.</span> <span class="sentence" data-start="453.180" data-end="453.740" id="sentence-125">Okay, good.</span> <span class="sentence" data-start="453.740" data-end="453.995" id="sentence-126">Yeah.</span> <span class="sentence" data-start="453.995" data-end="463.464" id="sentence-127">Like you said, a lot of times students might write a great introduction, but spend too much time explaining things, explain that first point, and then they rush through the other pieces.</span> <span class="sentence" data-start="463.464" data-end="464.533" id="sentence-128">Don&#x27;t do that either.</span> <span class="sentence" data-start="464.533" data-end="465.500" id="sentence-129">It&#x27;s not selective.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="124">그 글은 정확히 무엇을 포함해야 하는지 알려줍니다.</span> <span class="tsentence" data-sentence="125">좋아, 괜찮아요</span> <span class="tsentence" data-sentence="126">- 그래요</span> <span class="tsentence" data-sentence="127">여러분께서 말씀하셨듯이, 종종 학생들은 훌륭한 소개를 쓸 수도 있지만, 너무 많은 시간을 들여서 설명하고 그 첫 번째 점을 설명하고, 다른 부분들을 서둘러 읽습니다.</span> <span class="tsentence" data-sentence="128">그런 것도 하지 마</span> <span class="tsentence" data-sentence="129">선택적이지 않습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="465.500" data-end="469.020" id="sentence-130">It needs to be a balanced essay, or a balanced letter rather.</span> <span class="sentence" data-start="469.780" data-end="470.261" id="sentence-131">Exactly.</span> <span class="sentence" data-start="470.261" data-end="470.622" id="sentence-132">Right.</span> <span class="sentence" data-start="470.622" data-end="474.889" id="sentence-133">It&#x27;s vital that you provide at least two details for each bullet point.</span> <span class="sentence" data-start="474.889" data-end="479.337" id="sentence-134">But you do not want to write like 10 sentences for one 10 details for one.</span> <span class="sentence" data-start="479.337" data-end="482.102" id="sentence-135">Not only do you not have time for that, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="130">그것은 균형 잡힌 에세이, 또는 오히려 균형잡힌 글자일 필요가 있습니다.</span> <span class="tsentence" data-sentence="131">- 맞아요</span> <span class="tsentence" data-sentence="132">네, 맞아요</span> <span class="tsentence" data-sentence="133">총알의 각 점에 대해 적어도 두 가지 세부사항을 제공하는 것이 중요합니다.</span> <span class="tsentence" data-sentence="134">하지만 여러분은 한 명에 대한 10개의 문장을 하나에 대해 10개의 세부사항을 작성하고 싶지 않습니다.</span> <span class="tsentence" data-sentence="135">그럴 시간이 없어진 것 뿐 아니라?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="482.102" data-end="488.534" id="sentence-136">You&#x27;ve got 20 minutes for this, but you also will not be able to fully flesh out these other bullet points.</span> <span class="sentence" data-start="488.534" data-end="491.780" id="sentence-137">So two details per bullet point is the perfect amount.</span> <span class="sentence" data-start="492.460" data-end="492.723" id="sentence-138">Yeah.</span> <span class="sentence" data-start="492.723" data-end="496.885" id="sentence-139">And if we don&#x27;t do this, we cannot score the seven for the task response score.</span> <span class="sentence" data-start="496.885" data-end="499.098" id="sentence-140">You should really know the scoring system.</span> <span class="sentence" data-start="499.098" data-end="500.995" id="sentence-141">We talk about it a lot on this show.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="136">20분만 남았지만 다른 총알들을 완전히 파악할 수 없습니다.</span> <span class="tsentence" data-sentence="137">총알 점당 2개의 세부 사항은 완벽한 금액입니다.</span> <span class="tsentence" data-sentence="138">- 그래요</span> <span class="tsentence" data-sentence="139">만약 우리가 이것을 하지 않는다면, 우리는 작업 응답 점수에 대한 7점을 얻을 수 없습니다.</span> <span class="tsentence" data-sentence="140">스코어 시스템을 잘 알아야 합니다.</span> <span class="tsentence" data-sentence="141">우리는 이 쇼에서 그것에 대해 많이 이야기합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="500.995" data-end="505.157" id="sentence-142">Know that scoring system so you know what you&#x27;re doing and why you&#x27;re doing it.</span> <span class="sentence" data-start="505.157" data-end="505.420" id="sentence-143">Okay?</span> <span class="sentence" data-start="506.420" data-end="506.628" id="sentence-144">Yes.</span> <span class="sentence" data-start="506.628" data-end="511.266" id="sentence-145">And when it comes to those three bullet points, this also helps you organize your letter.</span> <span class="sentence" data-start="511.266" data-end="514.549" id="sentence-146">Ideally, you want to answer each of those in its own paragraph.</span> <span class="sentence" data-start="514.549" data-end="519.604" id="sentence-147">So you have your intro paragraph, a short paragraph for each bullet point, and then a conclusion.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="142">그 점수 시스템을 알아서 무엇을 하고 있는지, 왜 하는지 알 수 있습니다.</span> <span class="tsentence" data-sentence="143">괜찮아요?</span> <span class="tsentence" data-sentence="144">- 그래요</span> <span class="tsentence" data-sentence="145">그리고 이 세 가지 총알 포인트에 관해서, 이것은 또한 여러분의 편지를 정리하는 데 도움이 됩니다.</span> <span class="tsentence" data-sentence="146">이상적으로, 여러분은 각각의 문항에 답하고 싶을 것입니다.</span> <span class="tsentence" data-sentence="147">첫 번째 문장, 각 총알 포인트에 대한 짧은 문장 그리고 결론이 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="519.604" data-end="523.043" id="sentence-148">Because you also, you can&#x27;t just have a wall of text for a letter.</span> <span class="sentence" data-start="523.043" data-end="525.180" id="sentence-149">It needs to be organized into paragraphs.</span> <span class="sentence" data-start="525.340" data-end="525.820" id="sentence-150">For sure.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="148">왜냐하면 여러분도 편지를 위한 문자 벽을 가지고 있을 수 없기 때문입니다.</span> <span class="tsentence" data-sentence="149">문장으로 정리되어야 합니다.</span> <span class="tsentence" data-sentence="150">확실해</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="528.380" data-end="539.495" id="sentence-151">Hey guys, take our five minute survey and tell us what&#x27;s helping your English, what&#x27;s holding you back and what you want more of from All There&#x27;s English in 2027.</span> <span class="sentence" data-start="539.495" data-end="550.748" id="sentence-152">If you complete the survey, you can enter to be one of our four lucky winners to get a free virtual meet and greet with the All There&#x27;s English host of your choice.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="151">여러분, 우리의 5분간의 설문조사를 받아 영어에 도움이 되는 것, 당신을 억제하는 것 그리고 2027년 All There&#x27;s English에서 더 많은 것을 원하는 것이 무엇인지 알려주세요.</span> <span class="tsentence" data-sentence="152">설문조사를 완료하면 네 명의 행운의 수상자 중 한 명이 될 수 있습니다. 무료 가상 만남을 받으세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="550.748" data-end="556.374" id="sentence-153">Your feedback directly shapes our podcasts and our courses and your voice matters.</span> <span class="sentence" data-start="556.374" data-end="560.079" id="sentence-154">Take the survey now at all earsenglish.com slash 2027.</span> <span class="sentence" data-start="560.079" data-end="562.686" id="sentence-155">That&#x27;s all earsenglish.com slash 2027.</span> <span class="sentence" data-start="562.686" data-end="566.940" id="sentence-156">And we hope to meet you soon at the meet and greet if you win.</span> <span class="sentence" data-start="567.060" data-end="568.990" id="sentence-157">All right, Aubrey.</span> <span class="sentence" data-start="568.990" data-end="576.925" id="sentence-158">So should we go into an example here to make this a little bit more clear?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="153">여러분의 피드백은 우리의 팟캐스트와 강좌를 직접적으로 형성하고 여러분의 목소리가 중요합니다.</span> <span class="tsentence" data-sentence="154">이제 모든 earsenglish.com slash 2027에서 설문조사를 받으세요.</span> <span class="tsentence" data-sentence="155">이 모든 것은 earsenglish.com slash 2027입니다.</span> <span class="tsentence" data-sentence="156">그리고 우리가 곧 회의에서 만나기를 희망하고 당신이 승리하면 환영합니다.</span> <span class="tsentence" data-sentence="157">좋아, 오브리</span> <span class="tsentence" data-sentence="158">여기서 좀 더 명확하게 설명하기 위해 예를 들어볼까요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="576.925" data-end="579.070" id="sentence-159">How should we do it?</span> <span class="sentence" data-start="579.110" data-end="580.358" id="sentence-160">Yeah, let&#x27;s do it.</span> <span class="sentence" data-start="580.358" data-end="582.993" id="sentence-161">I will provide a task one prompt here.</span> <span class="sentence" data-start="582.993" data-end="583.339" id="sentence-162">Okay.</span> <span class="sentence" data-start="583.339" data-end="587.430" id="sentence-163">You recently bought a phone online, but it arrived damaged.</span> <span class="sentence" data-start="587.470" data-end="590.046" id="sentence-164">Write a letter to the company in your letter.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="159">어떻게 해야 할까요?</span> <span class="tsentence" data-sentence="160">그래, 해보자</span> <span class="tsentence" data-sentence="161">제가 여기서 1번의 작업에 응할게요.</span> <span class="tsentence" data-sentence="162">- 알았어</span> <span class="tsentence" data-sentence="163">최근 온라인에서 휴대폰을 샀지만 손상을 입었습니다.</span> <span class="tsentence" data-sentence="164">회사에게 편지를 써주세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="590.046" data-end="592.049" id="sentence-165">And here&#x27;s the three bullet points.</span> <span class="sentence" data-start="592.049" data-end="593.309" id="sentence-166">Explain what happened.</span> <span class="sentence" data-start="593.309" data-end="595.369" id="sentence-167">Describe the problem with the phone.</span> <span class="sentence" data-start="595.369" data-end="597.773" id="sentence-168">Say what you would like the company to do.</span> <span class="sentence" data-start="597.773" data-end="600.750" id="sentence-169">So Lindsay, before writing, what should students do?</span> <span class="sentence" data-start="600.870" data-end="604.790" id="sentence-170">You&#x27;re going to take these three bullet points and turn them into a checklist.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="165">그리고 여기 세 개의 총알 포인트가 있습니다.</span> <span class="tsentence" data-sentence="166">무슨 일이 있었는지 설명해줘</span> <span class="tsentence" data-sentence="167">전화 문제 를 설명 해 보십시오.</span> <span class="tsentence" data-sentence="168">회사에서 하고 싶은 일을 말해주세요.</span> <span class="tsentence" data-sentence="169">글쓰기 전에 학생들이 어떻게 해야 할까요?</span> <span class="tsentence" data-sentence="170">이 3개의 총알 포인트를 가지고 체크리스트로 만들죠.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="604.790" data-end="608.270" id="sentence-171">Okay, so go through it mentally, right?</span> <span class="sentence" data-start="608.270" data-end="609.116" id="sentence-172">What happened?</span> <span class="sentence" data-start="609.116" data-end="611.836" id="sentence-173">First bullet point is what actually happened.</span> <span class="sentence" data-start="611.836" data-end="618.061" id="sentence-174">So you could say I ordered a new phone from your website last week and it arrived at my home yesterday.</span> <span class="sentence" data-start="618.061" data-end="619.270" id="sentence-175">Those are the facts.</span> <span class="sentence" data-start="620.430" data-end="622.993" id="sentence-176">And then bullet point two, what&#x27;s the problem, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="171">정신적으로 생각해봐요?</span> <span class="tsentence" data-sentence="172">무슨 일이 벌어졌어요?</span> <span class="tsentence" data-sentence="173">첫 번째 총알 포인트는 실제로 일어난 일입니다.</span> <span class="tsentence" data-sentence="174">그래서 저는 지난 주에 여러분의 웹사이트에서 새로운 전화를 주문했고 어제 집에 도착했습니다.</span> <span class="tsentence" data-sentence="175">그게 사실입니다.</span> <span class="tsentence" data-sentence="176">그리고 두 번째 총알 포인트는 문제가 뭐죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="622.993" data-end="624.830" id="sentence-177">You&#x27;re having to describe the problem.</span> <span class="sentence" data-start="624.830" data-end="626.716" id="sentence-178">You want to address that very directly.</span> <span class="sentence" data-start="626.716" data-end="630.826" id="sentence-179">You could say, unfortunately, the screen was cracked and the phone would not turn on.</span> <span class="sentence" data-start="630.826" data-end="632.470" id="sentence-180">And what about bullet point three?</span> <span class="sentence" data-start="632.510" data-end="634.710" id="sentence-181">Bullet point three is what do you want?</span> <span class="sentence" data-start="634.710" data-end="635.725" id="sentence-182">Say what you want.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="177">당신은 문제를 설명해야 합니다.</span> <span class="tsentence" data-sentence="178">당신은 그것을 직접적으로 다루고 싶습니다.</span> <span class="tsentence" data-sentence="179">불행히도 화면이 찢어져서 전화가 꺼지지 않았다고 말할 수 있습니다.</span> <span class="tsentence" data-sentence="180">그리고 총알 3점?</span> <span class="tsentence" data-sentence="181">총알 3점, 당신이 원하는 게 뭐죠?</span> <span class="tsentence" data-sentence="182">뭐든 말해주세요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="635.725" data-end="640.350" id="sentence-183">I would appreciate it if you could send me a replacement or arrange a full refund.</span> <span class="sentence" data-start="641.370" data-end="642.106" id="sentence-184">Yeah, perfect.</span> <span class="sentence" data-start="642.106" data-end="645.050" id="sentence-185">So underline those three bullet points in your question.</span> <span class="sentence" data-start="645.250" data-end="647.650" id="sentence-186">Mentally check them off as you write.</span> <span class="sentence" data-start="647.970" data-end="653.570" id="sentence-187">And then after writing your essay, go back, reread the bullet points, ask yourself, have I answered all three?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="183">대체품을 보내거나 전액 환불을 할 수 있다면 고맙습니다.</span> <span class="tsentence" data-sentence="184">그래, 완벽해</span> <span class="tsentence" data-sentence="185">그래서 질문의 세 가지 요점을 강조하세요.</span> <span class="tsentence" data-sentence="186">글을 쓰는 동안 정신적으로 확인해 보세요.</span> <span class="tsentence" data-sentence="187">그리고 에세이를 작성한 후 다시 돌아가서 총알 포인트를 다시 읽어보세요. 스스로에게 물어보세요. 제가 세 가지 질문에 답했나요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="653.610" data-end="658.610" id="sentence-188">You have to really directly respond to each of the bullet points to get seven or higher for your task response score.</span> <span class="sentence" data-start="659.330" data-end="664.012" id="sentence-189">So important, but in a sense, it&#x27;s pretty simple to just follow the bullet points, right?</span> <span class="sentence" data-start="664.012" data-end="665.696" id="sentence-190">We don&#x27;t have to make things up.</span> <span class="sentence" data-start="665.696" data-end="670.010" id="sentence-191">IELTS is not designed for you to create all these these things that are not there.</span> <span class="sentence" data-start="670.290" data-end="673.290" id="sentence-192">Just follow the bullet points, guys, and you will get your score.</span> <span class="sentence" data-start="673.410" data-end="675.480" id="sentence-193">OK, exactly.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="188">과제 응답 점수에서 7점 이상의 점수를 얻기 위해 총알 포인트 각각에 직접 대응해야 합니다.</span> <span class="tsentence" data-sentence="189">매우 중요하지만 어떤 의미에서, 총알 포인트를 따라가는 것이 아주 간단합니다.</span> <span class="tsentence" data-sentence="190">우리는 무언가를 만들어내지 않아도 됩니다.</span> <span class="tsentence" data-sentence="191">IELTS은 존재하지 않는 것들을 만들 수 있도록 설계된 것이 아닙니다.</span> <span class="tsentence" data-sentence="192">총알 포인트를 따라가면 점수를 얻을 수 있습니다.</span> <span class="tsentence" data-sentence="193">그래, 정확히요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="676.280" data-end="676.873" id="sentence-194">All right.</span> <span class="sentence" data-start="676.873" data-end="679.600" id="sentence-195">Lastly, you&#x27;ve got to manage your time, right?</span> <span class="sentence" data-start="679.960" data-end="685.520" id="sentence-196">You don&#x27;t want to have to invent a new structure, invent new strategies on test day.</span> <span class="sentence" data-start="685.840" data-end="692.480" id="sentence-197">You need to have a very simple, flexible letter structure that you can adapt to any question that you get, right?</span> <span class="sentence" data-start="692.920" data-end="694.613" id="sentence-198">How long do students have for a task one?</span> <span class="sentence" data-start="694.613" data-end="695.977" id="sentence-199">I know I&#x27;ve mentioned this today.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="194">- 알았어</span> <span class="tsentence" data-sentence="195">마지막으로, 당신은 당신의 시간을 관리해야합니다, 그렇지?</span> <span class="tsentence" data-sentence="196">새로운 구조를 발명하고, 시험일에 새로운 전략을 발명할 필요는 없습니다.</span> <span class="tsentence" data-sentence="197">매우 간단하고 유연한 문자 구조가 있어야 합니다. 여러분이 받는 모든 질문에 적응할 수 있습니다. 그렇죠?</span> <span class="tsentence" data-sentence="198">학생이 1번 과제를 할 수 있는 시간은 얼마입니까?</span> <span class="tsentence" data-sentence="199">오늘 말씀드렸어요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="695.977" data-end="696.720" id="sentence-200">This is important.</span> <span class="sentence" data-start="696.880" data-end="697.680" id="sentence-201">20 minutes, Aubrey.</span> <span class="sentence" data-start="697.720" data-end="698.720" id="sentence-202">That&#x27;s not a lot of time.</span> <span class="sentence" data-start="698.920" data-end="699.840" id="sentence-203">That&#x27;s not a lot.</span> <span class="sentence" data-start="699.920" data-end="702.506" id="sentence-204">So we have a plan for a way to break this down.</span> <span class="sentence" data-start="702.506" data-end="707.514" id="sentence-205">We go into this in our Three Keys IELTS course a lot more, but here&#x27;s one way we can do it.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="200">이건 중요해요</span> <span class="tsentence" data-sentence="201">20분 오브리</span> <span class="tsentence" data-sentence="202">시간이 많지 않아요.</span> <span class="tsentence" data-sentence="203">너무 많지는 않아요.</span> <span class="tsentence" data-sentence="204">이 문제를 해결하기 위한 계획이 있습니다.</span> <span class="tsentence" data-sentence="205">우리는 이 점에 대해 우리 3 키 IELTS 코스에서 더 많이 이야기합니다. 하지만 우리가 할 수 있는 한 가지 방법은 다음과 같습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="707.514" data-end="708.560" id="sentence-206">Aubrey, what is it?</span> <span class="sentence" data-start="708.680" data-end="710.560" id="sentence-207">How do we break down those 20 minutes?</span> <span class="sentence" data-start="710.840" data-end="714.360" id="sentence-208">Take two to three minutes to read that question and plan, right?</span> <span class="sentence" data-start="714.360" data-end="715.640" id="sentence-209">Brainstorming is vital.</span> <span class="sentence" data-start="715.640" data-end="718.080" id="sentence-210">This is when you determine who are you writing to.</span> <span class="sentence" data-start="718.360" data-end="719.320" id="sentence-211">What&#x27;s your purpose?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="206">오브리, 무슨 일이야?</span> <span class="tsentence" data-sentence="207">어떻게 그 20분들을 분해할 수 있을까요?</span> <span class="tsentence" data-sentence="208">그 질문과 계획을 읽어내는데 2~3분 걸리죠?</span> <span class="tsentence" data-sentence="209">브레인스토밍은 매우 중요합니다.</span> <span class="tsentence" data-sentence="210">지금부터 누가 편지를 쓰는지 결정하게 될 겁니다.</span> <span class="tsentence" data-sentence="211">목적이 뭐죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="719.520" data-end="726.800" id="sentence-212">You&#x27;re going to decide, is this formal, semi-formal, informal, so that you have an idea of the type of vocabulary that you should be including.</span> <span class="sentence" data-start="726.800" data-end="730.720" id="sentence-213">And then how long should students take to actually write the letter, Lindsay?</span> <span class="sentence" data-start="730.720" data-end="732.640" id="sentence-214">You should take 14 to 15 minutes.</span> <span class="sentence" data-start="732.680" data-end="733.880" id="sentence-215">No more, right?</span> <span class="sentence" data-start="733.880" data-end="738.000" id="sentence-216">So then if we&#x27;re at 14 minutes, 15 minutes, what are we going to do after that, Aubrey?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="212">정식, 반정식, 비정식적인 것인지를 결정할 것입니다. 그래서 여러분이 포함해야 할 어휘의 종류에 대한 아이디어를 갖게 될 것입니다.</span> <span class="tsentence" data-sentence="213">그리고 학생들이 실제로 편지를 쓰는 데 얼마나 걸릴까요?</span> <span class="tsentence" data-sentence="214">14분에서 15분 정도 걸릴 겁니다.</span> <span class="tsentence" data-sentence="215">더 이상 안 돼요?</span> <span class="tsentence" data-sentence="216">14분, 15분 정도면 그 후 어떻게 할까요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="738.700" data-end="742.473" id="sentence-217">Yeah, then you need to save two to three minutes to check your work.</span> <span class="sentence" data-start="742.473" data-end="745.580" id="sentence-218">You are proofreading for spelling, grammar, punctuation.</span> <span class="sentence" data-start="745.940" data-end="751.980" id="sentence-219">If you see any vocabulary repeated, cross it out, use a synonym or a quick paraphrase.</span> <span class="sentence" data-start="752.220" data-end="754.980" id="sentence-220">You also want to check that your verb tenses make sense.</span> <span class="sentence" data-start="755.300" data-end="760.100" id="sentence-221">Remember, for the writing, for the IELTS written exam, it doesn&#x27;t have to be super neat.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="217">네, 그럼 2~3분 정도 걸려서 일을 확인해볼 필요가 있어요.</span> <span class="tsentence" data-sentence="218">글쓰기, 문법, 문호를 수정하고 있습니다.</span> <span class="tsentence" data-sentence="219">만약 어떤 어휘가 반복되는 것을 보시면, 그 어휘를 잘라내거나 동의어 또는 빠른 문장을 사용하십시오.</span> <span class="tsentence" data-sentence="220">또한 어휘의 시간도 합리적인지 확인하고 싶으세요.</span> <span class="tsentence" data-sentence="221">기억하세요, 글쓰기, IELTS의 필기시험에 있어서는 아주 깔끔해야 할 필요는 없습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="760.140" data-end="765.180" id="sentence-222">You can draw a line through something and write above it what you&#x27;re replacing with it.</span> <span class="sentence" data-start="765.460" data-end="768.956" id="sentence-223">There are no, you&#x27;re not losing points for it not being super neat.</span> <span class="sentence" data-start="768.956" data-end="773.860" id="sentence-224">So you don&#x27;t need to take the time to erase and rewrite, just cross it out and write above it.</span> <span class="sentence" data-start="774.220" data-end="775.867" id="sentence-225">Let&#x27;s just make sure it&#x27;s clear, right?</span> <span class="sentence" data-start="775.867" data-end="778.780" id="sentence-226">If the examiner can&#x27;t read what you&#x27;ve written, that&#x27;ll be a problem.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="222">한 줄을 그려서 그 위에 무엇을 대체하는지 쓸 수 있습니다.</span> <span class="tsentence" data-sentence="223">아니, 아주 깔끔하지 않아서 포인트를 잃지 않을거야.</span> <span class="tsentence" data-sentence="224">그래서 삭제하고 다시 쓰기 위해 시간을 할애할 필요가 없습니다. 그냥 횡단해서 그 위에 써보세요.</span> <span class="tsentence" data-sentence="225">맑은지 확인해보죠?</span> <span class="tsentence" data-sentence="226">검사자가 당신이 쓴 글을 읽을 수 없다면 문제가 될 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="778.780" data-end="782.700" id="sentence-227">So yes, it doesn&#x27;t have to be neat, but it does have to be somewhat clear.</span> <span class="sentence" data-start="783.420" data-end="783.646" id="sentence-228">Yeah.</span> <span class="sentence" data-start="783.646" data-end="791.100" id="sentence-229">I just be like, you can cross something out and write it so it doesn&#x27;t have to be like perfect and erased and beautiful, but your everything you write must be clear.</span> <span class="sentence" data-start="791.140" data-end="795.586" id="sentence-230">The examiner must be able to see that words are spelled correctly, understand what you&#x27;re writing.</span> <span class="sentence" data-start="795.586" data-end="797.900" id="sentence-231">So you must everything needs to be written clearly.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="227">그래서 예, 그것은 깔끔한 것이 아니라 다소 명확해야 합니다.</span> <span class="tsentence" data-sentence="228">- 그래요</span> <span class="tsentence" data-sentence="229">저는 그냥, 당신이 무언가를 잘라내서 쓸 수 있기 때문에 완벽하고 지워지고 아름답게 될 필요는 없지만, 당신이 쓰는 모든 것은 분명해야 합니다.</span> <span class="tsentence" data-sentence="230">검사는 단어들이 올바르게 표기되었는지 알 수 있어야 하고, 당신이 쓰고 있는 것을 이해할 수 있어야 합니다.</span> <span class="tsentence" data-sentence="231">그래서 모든 것이 분명하게 기록되어야 합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="798.220" data-end="799.660" id="sentence-232">And word it clearly.</span> <span class="sentence" data-start="799.660" data-end="806.900" id="sentence-233">If you want to say something like, I would appreciate a refund, this is going to be more effective than having some long drawn out sentence.</span> <span class="sentence" data-start="808.380" data-end="816.420" id="sentence-234">This is tricky, Aubrey, when it comes to cultures in writing, because some people in different cultures have been taught to write flowery language, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="232">분명하게 말해주세요.</span> <span class="tsentence" data-sentence="233">만약 당신이 이런 말을 하고 싶다면, 저는 환불을 높이 평가할 것입니다. 이것은 긴 징역보다 더 효과적일 것입니다.</span> <span class="tsentence" data-sentence="234">글쓰기 문화에 관해서도 어려운 일이죠. 왜냐하면 다른 문화의 어떤 사람들은 꽃이 피는 언어를 쓰는 법을 배웠기 때문입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="816.420" data-end="825.117" id="sentence-235">Well, and with the IELTS exam, you know that you, in order to score seven or higher for the vocabulary score, you need to use impressive language.</span> <span class="sentence" data-start="825.117" data-end="830.061" id="sentence-236">But the mistake is packing a sentence full of impressive words when it doesn&#x27;t fit.</span> <span class="sentence" data-start="830.061" data-end="832.741" id="sentence-237">It doesn&#x27;t make sense with what you&#x27;re doing.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="235">IELTS 시험에서 7점 이상의 점수를 얻기 위해서는 인상적인 언어를 사용해야 한다는 것을 알 수 있습니다.</span> <span class="tsentence" data-sentence="236">하지만 실수로 문장이 맞지 않을 때 인상 깊은 단어들로 가득한 문장을 포장하는 것입니다.</span> <span class="tsentence" data-sentence="237">네가 하는 일에는 아무런 의미가 없다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="832.741" data-end="841.438" id="sentence-238">So as you&#x27;re responding to these bullet points, right, the sentence we gave you for each of, for this example sentence, you need two full details.</span> <span class="sentence" data-start="841.438" data-end="844.952" id="sentence-239">So you would need another sentence or two per bullet point.</span> <span class="sentence" data-start="844.952" data-end="854.900" id="sentence-240">Yes, use high scoring vocabulary, but not just to complicate sentences as adjectives, adverbs, linking phrases in high scoring ways where it stays organized and clear.</span> <span class="sentence" data-start="855.060" data-end="855.296" id="sentence-241">Yeah.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="238">그래서 여러분이 이 총알점들에 대해 반응할 때, 맞습니다. 우리는 각각의 문장을 제시했습니다. 이 예시 문장에서는 두 개의 세부 사항이 필요합니다.</span> <span class="tsentence" data-sentence="239">총알 1점당 한두 문장이 필요할 겁니다.</span> <span class="tsentence" data-sentence="240">예, 높은 점수를 받는 어휘를 사용하세요. 하지만 단순히 문장을 복잡하게 만들지 마세요. 즉, 자사자, 대명사,</span> <span class="tsentence" data-sentence="241">- 그래요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="855.296" data-end="858.734" id="sentence-242">Keep in mind here, the goal is communicating clearly and accurately guys.</span> <span class="sentence" data-start="858.734" data-end="862.219" id="sentence-243">Aubrey, anything else we want to leave our listeners here as we finish up?</span> <span class="sentence" data-start="862.219" data-end="863.020" id="sentence-244">Any final points?</span> <span class="sentence" data-start="863.020" data-end="866.729" id="sentence-245">Yeah, we definitely want to challenge you to be timing your essays.</span> <span class="sentence" data-start="866.729" data-end="869.441" id="sentence-246">Practice writing a complete letter in 20 minutes.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="242">명심하세요, 목표는 명확하고 정확한 의사소통입니다.</span> <span class="tsentence" data-sentence="243">오브리, 우리가 끝낼 때 청중들에게 남겨두고 싶은 또 다른 게 있나요?</span> <span class="tsentence" data-sentence="244">마지막 포인트가 있나요?</span> <span class="tsentence" data-sentence="245">네, 우리는 확실히 당신의 에세이를 타이밍하는 데 도전하고 싶습니다.</span> <span class="tsentence" data-sentence="246">20분 안에 완전한 편지를 쓰는 연습을 해보세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="869.441" data-end="878.851" id="sentence-247">If you&#x27;re taking general training, that same task one for the academic, you&#x27;ve got to write it in 20 minutes and then use those three bullet points as a checklist, right?</span> <span class="sentence" data-start="878.851" data-end="880.014" id="sentence-248">Proofread your essay.</span> <span class="sentence" data-start="880.014" data-end="885.660" id="sentence-249">Do this regularly so that you are ready on task day and test day and you can do it in that 20 minutes.</span> <span class="sentence" data-start="885.820" data-end="886.388" id="sentence-250">Love it.</span> <span class="sentence" data-start="886.388" data-end="888.943" id="sentence-251">Guys, go on over and check out 1652.</span> <span class="sentence" data-start="888.943" data-end="892.067" id="sentence-252">Don&#x27;t miss out on this band nine vocabulary.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="247">만약 여러분이 일반적인 훈련을 하고 있다면, 학술자의 첫 번째 과제는 20분 안에 작성해야 합니다. 그리고 그 세 개의 총알 포인트를 체크리스트로 써야 합니다.</span> <span class="tsentence" data-sentence="248">에세이를 증명해봐.</span> <span class="tsentence" data-sentence="249">이 작업을 규칙적으로 수행하여 작업과 시험 날에 준비되어 20분 안에 할 수 있습니다.</span> <span class="tsentence" data-sentence="250">사랑해요</span> <span class="tsentence" data-sentence="251">여기 가서 1652를 확인해봐</span> <span class="tsentence" data-sentence="252">이 밴드 9의 어휘를 놓치지 마세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="892.067" data-end="896.822" id="sentence-253">Vocabulary is a huge part of your recipe for scoring high on IELTS.</span> <span class="sentence" data-start="896.822" data-end="903.140" id="sentence-254">So you need to load up and we definitely load you up on this episode of 16, episode 1652.</span> <span class="sentence" data-start="903.380" data-end="903.780" id="sentence-255">Right?</span> <span class="sentence" data-start="903.780" data-end="904.333" id="sentence-256">Absolutely.</span> <span class="sentence" data-start="904.333" data-end="904.535" id="sentence-257">Yes.</span> <span class="sentence" data-start="904.535" data-end="905.792" id="sentence-258">Tons of great vocab here.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="253">어휘는 IELTS에서 높은 점수를 얻기 위한 레시피의 큰 부분입니다.</span> <span class="tsentence" data-sentence="254">그래서 당신은 로딩이 필요하고 우리는 확실히 이 에피소드 16에 로딩을 할 수 있습니다, 1652.</span> <span class="tsentence" data-sentence="255">맞아요?</span> <span class="tsentence" data-sentence="256">- 아녜요</span> <span class="tsentence" data-sentence="257">- 그래요</span> <span class="tsentence" data-sentence="258">좋은 어휘가 많아요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="905.792" data-end="910.420" id="sentence-259">Be sure to hit follow wherever you find your podcasts and I will see you next time, Lindsay.</span> <span class="sentence" data-start="910.460" data-end="911.484" id="sentence-260">All right, Aubrey.</span> <span class="sentence" data-start="911.484" data-end="912.224" id="sentence-261">See you soon.</span> <span class="sentence" data-start="912.224" data-end="912.792" id="sentence-262">Take care.</span> <span class="sentence" data-start="912.792" data-end="913.020" id="sentence-263">Bye.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="259">팟캐스트를 찾을 수 있는 모든 곳에서 フォロー를 클릭하고 다음 번에 보자, 랜디즈.</span> <span class="tsentence" data-sentence="260">좋아, 오브리</span> <span class="tsentence" data-sentence="261">빨리 보자</span> <span class="tsentence" data-sentence="262">조심해</span> <span class="tsentence" data-sentence="263">안녕하세요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="917.540" data-end="920.417" id="sentence-264">Thanks for listening to IELTS Energy.</span> <span class="sentence" data-start="920.417" data-end="928.660" id="sentence-265">Hit subscribe now and don&#x27;t forget to find your estimated band score at allearsenglish.com slash my score.</span> <span class="sentence" data-start="928.820" data-end="933.226" id="sentence-266">Want to know the secret to making every holiday party better?</span> <span class="sentence" data-start="933.226" data-end="944.422" id="sentence-267">Bring delicious ice cold Coca Cola to the table because while everyone celebrates the season a little differently, there&#x27;s one thing everyone can agree on.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="264">IELTS Energy를 들어주셔서 감사합니다.</span> <span class="tsentence" data-sentence="265">지금 가입을 클릭하고 allearsenglish.com에서 추정된 밴드 점수를 찾으러 잊지 마십시오.</span> <span class="tsentence" data-sentence="266">모든 크리스마스 파티를 더 좋게 만드는 비밀을 알고 싶으세요?</span> <span class="tsentence" data-sentence="267">맛있는 얼음 냉동 코카콜라를 테이블로 가져오세요. 왜냐하면 모든 사람들이 계절을 조금 다르게 축하하는 동안, 모두가 동의할 수 있는 한 가지가 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="944.422" data-end="953.957" id="sentence-268">Coca Cola is the ultimate crowd pleaser bringing delicious, refreshing taste to every meal and extra joy to every holiday gathering.</span> <span class="sentence" data-start="953.957" data-end="955.835" id="sentence-269">Bring the joy this season.</span> <span class="sentence" data-start="955.835" data-end="956.991" id="sentence-270">Enjoy Coca Cola.</span> <span class="sentence" data-start="956.991" data-end="962.047" id="sentence-271">Abercrombie Kids has every outfit they&#x27;ll need for the holiday season.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="268">코카콜라는 모든 식사에 맛있고 신선한 맛을 가져다주는 최고의 관중 쾌락입니다. 그리고 모든 휴가 모임에 추가적인 즐거움을 가져다줍니다.</span> <span class="tsentence" data-sentence="269">이번 시즌에 즐거움을 가져오세요.</span> <span class="tsentence" data-sentence="270">코카콜라를 즐기세요.</span> <span class="tsentence" data-sentence="271">애버크롬비 키즈는 크리스마스 시즌에 필요한 모든 의상을 가지고 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="962.047" data-end="973.387" id="sentence-272">They&#x27;re set for festive days ahead in mini Dylan dresses and put together trousers and you can count on spending cozy nights in thanks to A&amp;F essential sets.</span> <span class="sentence" data-start="973.387" data-end="979.455" id="sentence-273">For that classic family photo, pick out matching pajama sets everyone will agree on.</span> <span class="sentence" data-start="979.455" data-end="982.127" id="sentence-274">Have a very Abercrombie Kids holiday.</span> <span class="sentence" data-start="982.127" data-end="984.800" id="sentence-275">Shop in the app online and in stores.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="272">그들은 미니 딜런 드레스를 입고 기념일을 준비하고 바지를 세우고 A&amp;F 필수 세트 덕분에 편안한 밤을 보낼 수 있습니다.</span> <span class="tsentence" data-sentence="273">그 고전적인 가족 사진에서는 모두가 동의할 만한 피자마 세트를 선택하세요.</span> <span class="tsentence" data-sentence="274">어버크롬비 키즈의 휴가를 보내세요.</span> <span class="tsentence" data-sentence="275">온라인과 상점에서 앱에서 쇼핑하십시오.</span></div></div>
+        </div>
+
+        <div class="footer">
+            本集英文原文出自 <a href="https://www.allearsenglish.com/myscore" target="_blank" rel="noopener">allearsenglish.com</a>（2026-12-22），各语种译文由机器生成，仅供学习参考。
+        </div>
+    </div>
+
+    <div class="lang-fab" id="langFab"><div class="lang-fab-menu" id="langFabMenu"><button class="lang-fab-item active" data-lang="ko" data-flag="🇰🇷"><span class="f">🇰🇷</span><span class="n">한국어</span></button></div><button class="lang-fab-btn" id="langFabBtn" aria-label="切换语言">🇰🇷</button></div>
+
+    <script>
+        const audio = document.getElementById('audio');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const speedSelect = document.getElementById('speedSelect');
+        const progressEl = document.getElementById('progress');
+        const sentences = document.querySelectorAll('.sentence');
+
+        let currentLang = 'ko';
+        let activeSentenceIndex = -1;
+        let activeParagraph = null;  // 当前亮起的段落，只在段落切换时才滚动页面
+
+        // 格式化时间
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // 更新进度显示
+        function updateProgress() {
+            progressEl.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration || 0)}`;
+        }
+
+        // 预缓存句子时间轴
+        const sentenceTimes = Array.from(sentences, s => ({
+            start: parseFloat(s.dataset.start),
+            end: parseFloat(s.dataset.end),
+        }));
+
+        // 句间空隙超过这个秒数视为广告/无文本片段（实测一集里最长有 30 多秒）
+        const LONG_GAP = 8;
+        let gapMode = false;
+
+        // 高亮当前句子：一旦某句开始就保持高亮，直到下一句开始（不因停顿/时间空隙闪失）
+        function highlightSentence(time) {
+            let newIndex = -1;
+            for (let i = 0; i < sentenceTimes.length; i++) {
+                if (time >= sentenceTimes[i].start) {
+                    newIndex = i;
+                } else {
+                    break;
+                }
+            }
+
+            // 驻留策略只适用于短停顿；长空隙里继续亮着旧句会让读者以为进度坏了，
+            // 此时改亮「下一句所在段落」并标出提示条。必须当前句已读完（再给 1.5s
+            // 余量，句子 end 是按字数估算的）且下一句还远着，才算空隙；否则一句长句
+            // 会被当成空隙，读到哪里就提前报错。
+            const cur = newIndex >= 0 ? sentenceTimes[newIndex] : null;
+            const nxt = newIndex + 1 < sentenceTimes.length ? sentenceTimes[newIndex + 1] : null;
+            const inGap = !!(nxt && (!cur || time > cur.end + 1.5) && nxt.start - time > LONG_GAP);
+
+            // 当前句未变化且空隙状态也没变则什么都不做，保证高亮稳定不闪烁
+            if (newIndex === activeSentenceIndex && inGap === gapMode) return;
+
+            activeSentenceIndex = newIndex;
+            gapMode = inGap;
+
+            sentences.forEach((sent, index) => {
+                sent.classList.toggle('active', index === newIndex && !inGap);
+                sent.classList.toggle('played', index < newIndex || (inGap && index === newIndex));
+            });
+
+            // 译文里正在读的那句同步高亮（与英文句同一 data-sentence）
+            document.querySelectorAll('.tsentence').forEach(t => {
+                const idx = parseInt(t.dataset.sentence, 10);
+                t.classList.toggle('active', idx === newIndex && !inGap);
+                t.classList.toggle('played', idx < newIndex || (inGap && idx === newIndex));
+            });
+
+            // 当前句所在段落整体亮起来（不用 :has()，兼容旧内核）
+            document.querySelectorAll('.paragraph').forEach(p => {
+                p.classList.remove('active');
+                p.classList.remove('gap-next');
+            });
+
+            // 空隙里提前看「要继续的那一句」，正常播放时看当前句
+            const focusIndex = inGap ? newIndex + 1 : newIndex;
+            if (focusIndex !== -1 && sentences[focusIndex]) {
+                const focusSent = sentences[focusIndex];
+                const para = focusSent.closest('.paragraph');
+                if (para) {
+                    if (inGap) para.classList.add('gap-next');
+                    else para.classList.add('active');
+
+                    // 仅在段落切换时滚动，段内句子切换不动页面偏移，避免闪烁
+                    if (para !== activeParagraph) {
+                        focusSent.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        activeParagraph = para;
+                    }
+                }
+            } else {
+                activeParagraph = null;
+            }
+
+            // 翻译不再逐句切换显示，整段可见性由语言标签控制
+        }
+
+        // 播放/暂停
+        playPauseBtn.addEventListener('click', () => {
+            if (audio.paused) {
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            } else {
+                audio.pause();
+                playPauseBtn.textContent = 'Play';
+            }
+        });
+
+        // 速度控制
+        speedSelect.addEventListener('change', () => {
+            audio.playbackRate = parseFloat(speedSelect.value);
+        });
+
+        // 音频时间更新
+        audio.addEventListener('timeupdate', () => {
+            updateProgress();
+            highlightSentence(audio.currentTime);
+        });
+
+        // 音频结束：保留最后一句的高亮，不清除
+        audio.addEventListener('ended', () => {
+            playPauseBtn.textContent = 'Play';
+        });
+
+        // 点击句子跳转
+        sentences.forEach((sent, index) => {
+            sent.addEventListener('click', () => {
+                const start = parseFloat(sent.dataset.start);
+                audio.currentTime = start;
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            });
+        });
+
+        // 语言悬浮按钮：点开列出全部语种，选中后收起；按钮可拖动，fixed 不随页面滚动
+        const langFab = document.getElementById('langFab');
+        if (langFab) {
+            const fabBtn = document.getElementById('langFabBtn');
+            const fabMenu = document.getElementById('langFabMenu');
+            const fabItems = Array.from(fabMenu.querySelectorAll('.lang-fab-item'));
+            const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+            // 初始定位到右下角
+            const pad = 16;
+            langFab.style.left = (window.innerWidth - fabBtn.offsetWidth - pad) + 'px';
+            langFab.style.top = (window.innerHeight - fabBtn.offsetHeight - pad) + 'px';
+
+            const openMenu = (open) => {
+                langFab.classList.toggle('open', open);
+                if (!open) return;
+                // 按四周可用空间决定菜单朝哪边展开，避免被屏幕边缘裁掉
+                const r = langFab.getBoundingClientRect();
+                const above = r.top > 280;
+                fabMenu.style.bottom = above ? '62px' : 'auto';
+                fabMenu.style.top = above ? 'auto' : (fabBtn.offsetHeight + 10) + 'px';
+                const leftAlign = (window.innerWidth - r.right) < 170;
+                fabMenu.style.right = leftAlign ? 'auto' : '0';
+                fabMenu.style.left = leftAlign ? '0' : 'auto';
+            };
+
+            const setLang = (lang, flag) => {
+                currentLang = lang;
+                fabItems.forEach(i => i.classList.toggle('active', i.dataset.lang === lang));
+                fabBtn.textContent = flag;
+                updateLanguageVisibility();
+            };
+
+            fabItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    setLang(item.dataset.lang, item.dataset.flag);
+                    openMenu(false);
+                });
+            });
+
+            // 拖动 vs 点击：用位移阈值区分，超过 5px 视为拖动，否则当点击展开/收起
+            let drag = null;
+            fabBtn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                const r = langFab.getBoundingClientRect();
+                drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false };
+                fabBtn.setPointerCapture(e.pointerId);
+            });
+            fabBtn.addEventListener('pointermove', (e) => {
+                if (!drag) return;
+                const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+                if (!drag.moved && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) drag.moved = true;
+                if (drag.moved) {
+                    const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                    langFab.style.left = clamp(drag.left + dx, 4, window.innerWidth - w - 4) + 'px';
+                    langFab.style.top = clamp(drag.top + dy, 4, window.innerHeight - h - 4) + 'px';
+                }
+            });
+            const endDrag = (e) => {
+                if (!drag) return;
+                const moved = drag.moved;
+                drag = null;
+                try { fabBtn.releasePointerCapture(e.pointerId); } catch (err) {}
+                if (!moved) openMenu(!langFab.classList.contains('open'));
+            };
+            fabBtn.addEventListener('pointerup', endDrag);
+            fabBtn.addEventListener('pointercancel', () => { drag = null; });
+
+            // 点菜单外任意处收起
+            document.addEventListener('click', (e) => {
+                if (!langFab.contains(e.target)) openMenu(false);
+            });
+            // 视口变化时把按钮拉回可视范围，避免拖到窗口外后找不回
+            window.addEventListener('resize', () => {
+                const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                langFab.style.left = clamp(parseFloat(langFab.style.left) || 0, 4, window.innerWidth - w - 4) + 'px';
+                langFab.style.top = clamp(parseFloat(langFab.style.top) || 0, 4, window.innerHeight - h - 4) + 'px';
+            });
+        }
+
+        function updateLanguageVisibility() {
+            // 只显示当前选中语言的整段译文（段落级），英文原文始终可见
+            document.querySelectorAll('.translation').forEach(trans => {
+                const lang = trans.classList[1]; // 第二个 class 是语言码
+                trans.classList.toggle('visible', currentLang !== 'en' && lang === currentLang);
+            });
+        }
+
+        // 初始化
+        updateLanguageVisibility();
+        audio.addEventListener('loadedmetadata', updateProgress);
+    </script>
+    <style id="audio-multi-source-style">
+    .audio-status {
+        display: none;
+        margin-top: 8px;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #8a8f99;
+        word-break: break-all;
+    }
+
+    .audio-status.show {
+        display: block;
+    }
+
+    .audio-status.error {
+        color: #c0392b;
+    }
+    </style>
+<script id="audio-multi-source">
+(function () {
+    // 候选按序尝试：raw 直连最快但逐次随机超时，Pages 稳但实测只有约 10KB/s，
+    // 对象存储接上后排在最前。三个源的失效方式不同，所以要逐个退，而不是只挂一条。
+    var CANDIDATES = ["https://raw.githubusercontent.com/yaojgielts/ielts-site/main/audio/2026-12-22-ielts-energy-1653-dont-write-letters-often-3-tips-for.mp3", "https://yaojgielts.github.io/ielts-site/audio/2026-12-22-ielts-energy-1653-dont-write-letters-often-3-tips-for.mp3"];
+    var audio = document.getElementById('audio');
+    if (!audio) return;
+
+    var box = document.getElementById('audioStatus');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'audioStatus';
+        box.setAttribute('role', 'status');
+        (audio.parentNode || document.body).appendChild(box);
+    }
+
+    // 只做头部与首帧的按需取数：整集 64kbps 约 8.5MB，开页就全量预拉会把
+    // 下行流量白烧在没点播放的人身上。
+    audio.preload = 'metadata';
+
+    // 挂死的连接既不触发 error 也不触发 end，只能靠计时判定。首字节给 25s：实测 raw
+    // 成功返回时最慢到过 23.6s，设 12s 会把本来能通的源主动判死（第一版就是这么写的）。
+    // 之后每收到一次 progress 就续期，所以慢但还在收字的源不会被掐。
+    var LOAD_TIMEOUT = 25000;
+    var idx = -1;
+    var timer = null;
+    var resumeAt = 0;
+    var wasPlaying = false;
+
+    function hostOf(u) {
+        try { return new URL(u).hostname; } catch (e) { return u; }
+    }
+
+    function setStatus(text, isError) {
+        box.textContent = text || '';
+        box.className = 'audio-status' + (text ? ' show' : '') + (isError ? ' error' : '');
+    }
+
+    function stopWatchdog() {
+        if (timer) { clearTimeout(timer); timer = null; }
+    }
+
+    function armWatchdog() {
+        stopWatchdog();
+        timer = setTimeout(advance, LOAD_TIMEOUT);
+    }
+
+    function uniqueHosts(list) {
+        var seen = [];
+        list.forEach(function (u) {
+            var h = hostOf(u);
+            if (seen.indexOf(h) < 0) seen.push(h);
+        });
+        return seen;
+    }
+
+    function use(i) {
+        idx = i;
+        audio.src = CANDIDATES[i];
+        audio.load();
+        armWatchdog();
+        setStatus(
+            i === 0
+                ? '正在加载：' + hostOf(CANDIDATES[i])
+                : '第 ' + (i + 1) + '/' + CANDIDATES.length + ' 个源重试：' + hostOf(CANDIDATES[i]),
+            false
+        );
+    }
+
+    function advance() {
+        // 已经拿到元数据说明这份源是活的，之后的卡顿属于正常缓冲，不要再换源
+        if (audio.readyState >= 1) { stopWatchdog(); return; }
+        var next = idx + 1;
+        if (next >= CANDIDATES.length) {
+            stopWatchdog();
+            setStatus(
+                '音频取不到：' + uniqueHosts(CANDIDATES).join('、') + ' 都没有响应，稍后重试或刷新页面。',
+                true
+            );
+            return;
+        }
+        // 换源要保住进度和播放意图，否则听到一半遇到超时的学生会被弹回 0:00
+        resumeAt = audio.currentTime || 0;
+        wasPlaying = !audio.paused;
+        use(next);
+    }
+
+    audio.addEventListener('loadedmetadata', function () {
+        stopWatchdog();
+        setStatus('', false);
+        if (wasPlaying && resumeAt > 0 && isFinite(audio.duration) && resumeAt < audio.duration) {
+            audio.currentTime = resumeAt;
+            audio.play().catch(function () { /* 浏览器可能拒绝自动续播，忽略 */ });
+        }
+        resumeAt = 0;
+        wasPlaying = false;
+    });
+
+    // 硬错误（404/403/连接被重置）走这条，和超时共用同一个退避序列
+    audio.addEventListener('error', advance);
+
+    audio.addEventListener('progress', function () {
+        if (idx >= 0 && audio.readyState === 0) armWatchdog();
+    });
+
+    if (!CANDIDATES.length) {
+        setStatus('本集没有可用的音频地址。', true);
+    } else {
+        use(0);
+    }
+})();
+</script>
+</body>
+</html>
