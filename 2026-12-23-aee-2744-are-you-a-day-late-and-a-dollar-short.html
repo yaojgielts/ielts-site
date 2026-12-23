@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AEE 2744: Are You a Day Late and a Dollar Short?</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            /* 不能用 overflow: hidden，否则 .lang-tabs 的 sticky 失效（会被当成滚动容器） */
+            overflow: visible;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .header .meta {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .audio-player {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #eee;
+        }
+
+        audio {
+            width: 100%;
+        }
+
+        .lang-fab {
+            position: fixed;
+            z-index: 100;
+            /* left/top 由脚本初始化到右下角，拖动时实时更新；fixed 故不随页面滚动 */
+        }
+
+        .lang-fab-btn {
+            width: 52px;
+            height: 52px;
+            border: none;
+            border-radius: 50%;
+            background: #667eea;
+            color: #fff;
+            font-size: 24px;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+            touch-action: none;  /* 交给指针事件处理拖动，避免触屏滚动时误拖 */
+            user-select: none;
+        }
+
+        .lang-fab-menu {
+            position: absolute;
+            bottom: 62px;
+            right: 0;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+            padding: 6px;
+            min-width: 150px;
+            display: none;
+        }
+
+        .lang-fab.open .lang-fab-menu {
+            display: block;
+        }
+
+        .lang-fab-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 9px 10px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+            color: #333;
+            text-align: left;
+        }
+
+        .lang-fab-item:hover {
+            background: #f0f0f0;
+        }
+
+        .lang-fab-item.active {
+            background: #667eea;
+            color: #fff;
+        }
+
+        .lang-fab-item .f {
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .paragraph {
+            margin-bottom: 25px;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .paragraph.active {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+            box-shadow: 0 2px 8px rgba(255, 193, 7, 0.2);
+        }
+
+        /* 广告/无文本片段：音频在播但文本里没有对应句子，亮出「即将继续」的那一段，
+           免得高亮停在旧句上看着像卡死 */
+        .paragraph.gap-next {
+            background: #eef2ff;
+            border-left-color: #94a3b8;
+        }
+
+        .paragraph.gap-next::before {
+            content: "广告或无文本片段 · 下面即将继续";
+            display: inline-block;
+            font-size: 12px;
+            color: #64748b;
+            background: #e2e8f0;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-bottom: 8px;
+        }
+
+        .original {
+            font-size: 18px;
+            font-weight: 500;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .sentence {
+            cursor: pointer;
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .sentence.played {
+            opacity: 0.55;
+        }
+
+        .sentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .translation {
+            font-size: 16px;
+            color: #444;
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            line-height: 1.85;
+            display: none;
+        }
+
+        .translation.visible {
+            display: block;
+        }
+
+        .lang-label {
+            display: inline-block;
+            font-size: 12px;
+            color: #888;
+            background: #eceff1;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        .tsentence {
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .tsentence.played {
+            opacity: 0.6;
+        }
+
+        .tsentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .controls {
+            padding: 15px 30px;
+            background: #f8f9fa;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5a6fd6;
+        }
+
+        .btn-secondary {
+            background: #e9ecef;
+            color: #495057;
+        }
+
+        .btn-secondary:hover {
+            background: #dee2e6;
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .speed-control select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .progress {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .footer {
+            padding: 20px 30px 28px;
+            border-top: 1px solid #eee;
+            color: #888;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .footer a {
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 8px;
+            }
+
+            .header, .controls {
+                padding: 12px;
+            }
+
+            /* 窄屏把内容区/段落/译文的左右内边距压到最小，让中英对照尽量一屏放下 */
+            .content {
+                padding: 12px 6px;
+            }
+
+            .paragraph {
+                padding: 10px 6px;
+            }
+
+            .translation {
+                padding: 8px 8px;
+            }
+
+            .original {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>AEE 2744: Are You a Day Late and a Dollar Short?</h1>
+            <div class="meta">
+                <span>Source: All Ears English</span> |
+                <span>Date: 2026-12-23</span>
+                 | <a href="https://www.allearsenglish.com/fluencyscore" style="color: white;">Original Link</a>
+            </div>
+        </div>
+
+        <div class="audio-player">
+            <!-- 候选地址由脚本逐个赋给 audio.src，不在这里挂多条 <source>：
+                 native source 回退只在「取回硬错误」时前进，而我们实测的失败是连接挂死
+                 （raw 那边 1.8s 到 25s 超时都有可能），浏览器既不报错也不换源，得由脚本
+                 计时判定后主动中断重连，同时才能把「哪个源失败了」显示出来。 -->
+            <audio id="audio" controls>
+                Your browser does not support the audio element.
+            </audio>
+            <div class="audio-status" id="audioStatus" role="status"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-primary" id="playPauseBtn">Play</button>
+            <div class="speed-control">
+                <label>Speed:</label>
+                <select id="speedSelect">
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1" selected>1x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="2">2x</option>
+                </select>
+            </div>
+            <div class="progress" id="progress">0:00 / 0:00</div>
+        </div>
+
+        <div class="content" id="content">
+            <div class="paragraph"><div class="original"><span class="sentence" data-start="0.090" data-end="4.630" id="sentence-0">This is an All Ears English podcast, episode 2744.</span> <span class="sentence" data-start="4.630" data-end="9.100" id="sentence-1">Are you a day late and a dollar short?</span> <span class="sentence" data-start="9.100" data-end="15.460" id="sentence-2">Welcome to the All Ears English podcast, downloaded more than 200 million times.</span> <span class="sentence" data-start="15.460" data-end="17.660" id="sentence-3">Are you feeling stuck with your English?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="0">이것은 모든 귀의 영어 팟캐스트, 에피소드 2744.</span> <span class="tsentence" data-sentence="1">하루 늦고 1달러가 부족해?</span> <span class="tsentence" data-sentence="2">모든 귀의 영어 팟캐스트에 오신 것을 환영합니다. 2억 번 이상 다운로드되었습니다.</span> <span class="tsentence" data-sentence="3">영어에 갇혀있다고 생각하시나요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="17.660" data-end="39.400" id="sentence-4">We&#x27;ll show you how to become fearless and fluent by focusing on connection, not perfection with your American hosts, Michelle Kaplan, the New York radio girl, and Aubrey Carter, the IELTS whiz, coming to you from Arizona and New York City, USA.</span> <span class="sentence" data-start="39.400" data-end="51.490" id="sentence-5">And to get your transcripts delivered by email every week, go to allearsenglish.com forward slash subscribe.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="4">우리는 미국 호스트인 미셸 카플란과 뉴욕 라디오 소녀와 애리조나와 뉴욕 시티에서 온 아이엘츠 재능을 가진 오브리 카터와의 완벽한 연결이 아니라 연결에 초점을 맞추어 무겁고 유창하게 될 방법을 보여 줄 것입니다.</span> <span class="tsentence" data-sentence="5">그리고 매주 이메일로 송신되는 각본을 받으려면 allearsenglish.com에 접속해서 Slash 가입을 진행하세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="51.490" data-end="55.090" id="sentence-6">Are you spending top dollar on anything this year?</span> <span class="sentence" data-start="55.090" data-end="57.050" id="sentence-7">That&#x27;s the million dollar question.</span> <span class="sentence" data-start="57.050" data-end="65.690" id="sentence-8">On part two of this two part series, learn four different expressions with the word that will help you connect in your English conversations.</span> <span class="sentence" data-start="65.690" data-end="74.020" id="sentence-9">Hi, I&#x27;m Katie, your friend and jeweler at Shane Company.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="6">올해 어떤 것에도 큰 돈을 쓰시나요?</span> <span class="tsentence" data-sentence="7">그게 백만 달러의 질문입니다.</span> <span class="tsentence" data-sentence="8">이 두 부분 의 시리즈 의 두 번째 부분 에서, 영어 대화 에 연결 될 수 있는 단어 를 사용 하는 네 가지 다른 표현 을 배우십시오.</span> <span class="tsentence" data-sentence="9">안녕하세요, 저는 케이티입니다. 네 친구이자 셰인 회사에서 주얼러입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="74.020" data-end="81.020" id="sentence-10">As a Shane Company jewelry consultant and gift insider, here are my top three engagement ring trends for a magical holiday proposal.</span> <span class="sentence" data-start="81.020" data-end="88.220" id="sentence-11">Vintage inspired styles with intricate details, bold rings with thicker gold bands, and unique diamond shapes like antique cushion.</span> <span class="sentence" data-start="88.220" data-end="92.720" id="sentence-12">We have so many beautiful ring styles and diamonds in stock to compare side by side.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="10">셰인 회사의 보석 컨설턴트이자 선물 인사이더로서, 마법의 휴가 제안에 대한 저의 첫 번째 3가지 약혼 반지 트렌드입니다.</span> <span class="tsentence" data-sentence="11">복합적인 세부 사항과 함께 빈티지 영감을 받은 스타일, 더 두꺼운 금 반지를 가진 과감한 반지, 그리고 고대 베개와 같은 독특한 다이아몬드 모양.</span> <span class="tsentence" data-sentence="12">우리는 많은 아름다운 반지 스타일과 다이아몬드를 보유하고 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="92.720" data-end="96.520" id="sentence-13">Plus, we&#x27;ll protect your ring with our all inclusive free lifetime warranty.</span> <span class="sentence" data-start="96.520" data-end="98.920" id="sentence-14">Visit us in store or at shaneco.com.</span> <span class="sentence" data-start="98.920" data-end="101.120" id="sentence-15">Shane Company, your friend and jeweler.</span> <span class="sentence" data-start="101.120" data-end="102.120" id="sentence-16">Hello, Michelle.</span> <span class="sentence" data-start="102.120" data-end="103.120" id="sentence-17">How are you today?</span> <span class="sentence" data-start="103.120" data-end="104.420" id="sentence-18">Hey, Aubrey.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="13">게다가, 우리는 당신의 반지를 모든 것을 포함하고 있는 무료 평생 보증으로 보호할 것입니다.</span> <span class="tsentence" data-sentence="14">가게에서 또는 shaneco.com에서 방문하십시오.</span> <span class="tsentence" data-sentence="15">셰인 회사, 당신의 친구이자 보석사.</span> <span class="tsentence" data-sentence="16">안녕하세요, 미셸</span> <span class="tsentence" data-sentence="17">오늘 어때요?</span> <span class="tsentence" data-sentence="18">오브리</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="104.420" data-end="105.420" id="sentence-19">I&#x27;m good.</span> <span class="sentence" data-start="105.420" data-end="106.420" id="sentence-20">How are you?</span> <span class="sentence" data-start="106.420" data-end="107.420" id="sentence-21">Excellent.</span> <span class="sentence" data-start="107.420" data-end="108.420" id="sentence-22">I have a question for you.</span> <span class="sentence" data-start="108.420" data-end="115.860" id="sentence-23">What&#x27;s the last thing you paid top dollar for?</span> <span class="sentence" data-start="115.860" data-end="116.860" id="sentence-24">That&#x27;s a good question.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="19">난 괜찮아</span> <span class="tsentence" data-sentence="20">안녕하세요?</span> <span class="tsentence" data-sentence="21">- 훌륭해요</span> <span class="tsentence" data-sentence="22">물어볼게 있어</span> <span class="tsentence" data-sentence="23">마지막 돈은 뭐였어?</span> <span class="tsentence" data-sentence="24">좋은 질문이야</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="116.860" data-end="118.860" id="sentence-25">I feel like I buy pretty cheap.</span> <span class="sentence" data-start="118.860" data-end="120.480" id="sentence-26">Same.</span> <span class="sentence" data-start="120.480" data-end="122.180" id="sentence-27">It makes me think about wine.</span> <span class="sentence" data-start="122.180" data-end="124.480" id="sentence-28">I never pay top dollar for wine.</span> <span class="sentence" data-start="124.480" data-end="127.680" id="sentence-29">It&#x27;s easier for me to say what I don&#x27;t pay top dollar for.</span> <span class="sentence" data-start="127.680" data-end="133.880" id="sentence-30">I&#x27;m like Trader Joe&#x27;s, $5 bottle of wine, delicious.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="25">꽤 싸게 구매하는 것 같아요.</span> <span class="tsentence" data-sentence="26">나도 마찬가지야.</span> <span class="tsentence" data-sentence="27">와인에 대해 생각해보죠.</span> <span class="tsentence" data-sentence="28">와인을 위해 돈도 내지 않아요.</span> <span class="tsentence" data-sentence="29">내가 대가를 치르지 않는 걸 말하는 게 더 쉬워요</span> <span class="tsentence" data-sentence="30">트레이더 조처럼 5달러짜리 와인 병이 맛있어요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="133.880" data-end="139.360" id="sentence-31">We bought a new car because I have three children now.</span> <span class="sentence" data-start="139.360" data-end="142.870" id="sentence-32">We had to go for the minivan, so we did that.</span> <span class="sentence" data-start="142.870" data-end="147.470" id="sentence-33">If it wasn&#x27;t like a cheap old beater, you were paying top dollar for that car.</span> <span class="sentence" data-start="147.470" data-end="148.470" id="sentence-34">Exactly.</span> <span class="sentence" data-start="148.470" data-end="149.470" id="sentence-35">Yes.</span> <span class="sentence" data-start="149.470" data-end="150.470" id="sentence-36">That&#x27;s a good example.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="31">우리는 새 차를 샀습니다. 왜냐하면 이제 세 명의 자녀가 있기 때문입니다.</span> <span class="tsentence" data-sentence="32">우리는 미니밴을 가져가야 했습니다. 그래서 그렇게 했죠.</span> <span class="tsentence" data-sentence="33">값싼 구타가 아니라면 그 차에 엄청난 돈을 지불했을 겁니다.</span> <span class="tsentence" data-sentence="34">- 맞아요</span> <span class="tsentence" data-sentence="35">- 그래요</span> <span class="tsentence" data-sentence="36">그건 좋은 예입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="150.470" data-end="151.470" id="sentence-37">You&#x27;re the minivan driving model.</span> <span class="sentence" data-start="151.470" data-end="153.870" id="sentence-38">That&#x27;s something that the quality is very important.</span> <span class="sentence" data-start="153.870" data-end="154.870" id="sentence-39">Exactly.</span> <span class="sentence" data-start="154.870" data-end="155.870" id="sentence-40">Yes, absolutely.</span> <span class="sentence" data-start="156.270" data-end="165.510" id="sentence-41">When we had the twins, we had resisted until then, but it was so helpful because there was just a button in the front and the doors would slide open.</span> <span class="sentence" data-start="165.510" data-end="166.510" id="sentence-42">I love it.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="37">당신은 미니밴 운전 모델입니다.</span> <span class="tsentence" data-sentence="38">품질은 매우 중요합니다.</span> <span class="tsentence" data-sentence="39">- 맞아요</span> <span class="tsentence" data-sentence="40">아뇨, 확실히요</span> <span class="tsentence" data-sentence="41">쌍둥이를 낳았을 때, 우리는 그 때까지 저항했었지만, 그것은 매우 도움이 되었어요. 왜냐하면 앞면에는 버튼만 있었고 문은 미끄러져 열려있었기 때문입니다.</span> <span class="tsentence" data-sentence="42">정말 사랑해요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="166.510" data-end="167.510" id="sentence-43">I loved it too.</span> <span class="sentence" data-start="167.510" data-end="168.510" id="sentence-44">It was so nice.</span> <span class="sentence" data-start="168.510" data-end="172.910" id="sentence-45">I never had to worry about kids opening a door into someone else, like dooring a car, dinging a car.</span> <span class="sentence" data-start="172.910" data-end="173.910" id="sentence-46">Yes.</span> <span class="sentence" data-start="173.910" data-end="176.910" id="sentence-47">I&#x27;ve been enjoying it, knock on wood, so far.</span> <span class="sentence" data-start="176.910" data-end="177.910" id="sentence-48">Yes, totally.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="43">저도 좋아했어요</span> <span class="tsentence" data-sentence="44">정말 좋았어요</span> <span class="tsentence" data-sentence="45">저는 아이들이 다른 사람에게 문을 열어주는 것에 대해 걱정할 필요가 없었습니다. 예를 들어, 자동차를 뚫고 다니는 것과 같이 말이죠.</span> <span class="tsentence" data-sentence="46">- 그래요</span> <span class="tsentence" data-sentence="47">지금껏 목을 두드러서 즐겼어요</span> <span class="tsentence" data-sentence="48">아뇨, 확실히요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="177.910" data-end="178.990" id="sentence-49">Well, this is interesting.</span> <span class="sentence" data-start="178.990" data-end="182.150" id="sentence-50">This is part two of a two-part series.</span> <span class="sentence" data-start="182.150" data-end="192.230" id="sentence-51">Part one was with phrases where we use the word buck, meaning money, and we shared when to say buck and when to say dollar was really interesting.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="49">흥미롭네요.</span> <span class="tsentence" data-sentence="50">이것은 두 부분의 시리즈의 두 번째 부분입니다.</span> <span class="tsentence" data-sentence="51">첫 번째 부분은 &quot;buck&quot;라는 단어를 사용해서 돈을 뜻하는 문장이었죠. 그리고 언제 &quot;buc&quot;라고 말해야 하는지, 언제 &quot;dollar&quot;이라고 말해야 할지 공유했습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="192.230" data-end="206.350" id="sentence-52">It&#x27;s often about if you want to emphasize the amount of money, we&#x27;ll say like, oh, it was just 10 bucks, but that was $300, so that was interesting to think about when we would say one or the other, and we have so many expressions that use one or the other.</span> <span class="sentence" data-start="206.350" data-end="207.350" id="sentence-53">Oh, my gosh.</span> <span class="sentence" data-start="208.110" data-end="212.630" id="sentence-54">We&#x27;re going to go into this today, some phrases that we use with dollar.</span> <span class="sentence" data-start="212.630" data-end="214.060" id="sentence-55">Awesome.</span> <span class="sentence" data-start="214.060" data-end="215.060" id="sentence-56">I love it.</span> <span class="sentence" data-start="215.060" data-end="216.060" id="sentence-57">Yeah.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="52">돈의 양을 강조하고 싶으면 이렇게 말하죠. &quot;오, 그냥 10달러였지만, 300달러였죠. 그래서 이 둘 중 하나를 말할 때 생각해보는 게 흥미롭습니다. 그 둘 중 하나를 사용하는 표현들이 너무 많습니다.</span> <span class="tsentence" data-sentence="53">오, 신님.</span> <span class="tsentence" data-sentence="54">우리는 오늘 이 문제에 대해 이야기 할 것입니다. 우리가 달러와 함께 사용하는 몇 가지 문장입니다.</span> <span class="tsentence" data-sentence="55">정말 멋지네요</span> <span class="tsentence" data-sentence="56">정말 사랑해요</span> <span class="tsentence" data-sentence="57">- 그래요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="216.060" data-end="218.460" id="sentence-58">Be sure to hit follow on the show, guys, wherever you are listening.</span> <span class="sentence" data-start="218.460" data-end="223.620" id="sentence-59">Open that search bar, search Aller&#x27;s English and hit follow so you never miss an episode.</span> <span class="sentence" data-start="223.620" data-end="225.500" id="sentence-60">Yes.</span> <span class="sentence" data-start="225.500" data-end="226.500" id="sentence-61">All right.</span> <span class="sentence" data-start="226.500" data-end="228.180" id="sentence-62">So should we get into the phrases?</span> <span class="sentence" data-start="228.180" data-end="229.180" id="sentence-63">Yeah, let&#x27;s do it.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="58">예능 프로그램에서 &quot;Follow&quot;를 누르세요. 어디든 듣고 있으세요.</span> <span class="tsentence" data-sentence="59">검색 바를 열고 알레르의 영어로 검색하고 다음을 클릭하면 에피소드를 놓치지 않습니다.</span> <span class="tsentence" data-sentence="60">- 그래요</span> <span class="tsentence" data-sentence="61">- 알았어</span> <span class="tsentence" data-sentence="62">그래서 우리는 문장으로 들어가야 할까요?</span> <span class="tsentence" data-sentence="63">그래, 해보자</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="229.180" data-end="231.780" id="sentence-64">This first one I asked you about, pay top dollar.</span> <span class="sentence" data-start="231.780" data-end="233.540" id="sentence-65">What does that mean to pay top dollar?</span> <span class="sentence" data-start="233.540" data-end="234.780" id="sentence-66">Yeah.</span> <span class="sentence" data-start="234.780" data-end="238.300" id="sentence-67">So if you&#x27;re paying top dollar, you&#x27;re paying a very high price for something.</span> <span class="sentence" data-start="238.300" data-end="243.140" id="sentence-68">So usually to get, like I was saying, the best quality or service.</span> <span class="sentence" data-start="243.140" data-end="248.060" id="sentence-69">So for example, they paid top dollar for a beachfront hotel with a private pool.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="64">처음 물어봤던 건 돈 많이 줘요</span> <span class="tsentence" data-sentence="65">그게 무슨 뜻이야?</span> <span class="tsentence" data-sentence="66">- 그래요</span> <span class="tsentence" data-sentence="67">그래서 만약 당신이 가장 높은 돈을 지불한다면, 당신은 어떤 것에 대해 매우 높은 가격을 지불하고 있습니다.</span> <span class="tsentence" data-sentence="68">그래서 보통 제가 말했듯이 최고의 품질이나 서비스를 얻기 위해서요.</span> <span class="tsentence" data-sentence="69">예를 들어, 그들은 개인 수영장을 가진 해변가에 있는 호텔을 위해 엄청난 돈을 지불했습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="248.060" data-end="249.060" id="sentence-70">Oh, wow.</span> <span class="sentence" data-start="249.060" data-end="251.180" id="sentence-71">Yeah, that&#x27;s going to be expensive, right?</span> <span class="sentence" data-start="251.180" data-end="256.750" id="sentence-72">If you want a really nice resort right on the beach, you&#x27;re going to pay top dollar.</span> <span class="sentence" data-start="256.750" data-end="257.750" id="sentence-73">Yep.</span> <span class="sentence" data-start="257.750" data-end="258.750" id="sentence-74">Yep.</span> <span class="sentence" data-start="258.750" data-end="259.750" id="sentence-75">Or what&#x27;s another example?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="70">오, 와우</span> <span class="tsentence" data-sentence="71">그래, 비용이 많이 들지 않나요?</span> <span class="tsentence" data-sentence="72">해변에 정말 좋은 휴양지를 원한다면, 대가를 치르게 될 겁니다.</span> <span class="tsentence" data-sentence="73">- 그래요</span> <span class="tsentence" data-sentence="74">- 그래요</span> <span class="tsentence" data-sentence="75">아니면 또 다른 예가 무엇일까요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="259.750" data-end="260.750" id="sentence-76">I can&#x27;t believe this bag broke.</span> <span class="sentence" data-start="260.750" data-end="262.590" id="sentence-77">I paid top dollar for it.</span> <span class="sentence" data-start="262.590" data-end="263.590" id="sentence-78">That&#x27;s a good example.</span> <span class="sentence" data-start="263.590" data-end="268.790" id="sentence-79">If you spend a lot of money for a luxury brand that you expect the quality to be there.</span> <span class="sentence" data-start="268.990" data-end="273.270" id="sentence-80">And if it&#x27;s not, it feels so much worse than if you didn&#x27;t pay top dollar.</span> <span class="sentence" data-start="273.270" data-end="274.270" id="sentence-81">Exactly.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="76">이 가방이 찢어졌다고 믿을 수가 없어요.</span> <span class="tsentence" data-sentence="77">내가 대가를 치렀어요.</span> <span class="tsentence" data-sentence="78">그건 좋은 예입니다.</span> <span class="tsentence" data-sentence="79">만약 당신이 고급 브랜드에 많은 돈을 지출한다면 그 품질이 있을 것으로 기대할 것입니다.</span> <span class="tsentence" data-sentence="80">만약 그렇지 않다면, 돈을 지불하지 못했을 때보다 훨씬 더 나쁘게 느껴집니다.</span> <span class="tsentence" data-sentence="81">- 맞아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="274.270" data-end="276.630" id="sentence-82">If you get it at a thrift store, then okay, I&#x27;m not surprised this broke.</span> <span class="sentence" data-start="276.630" data-end="277.630" id="sentence-83">All right, fine.</span> <span class="sentence" data-start="277.630" data-end="281.350" id="sentence-84">Just like wine, if I pay top dollar, it better be delicious.</span> <span class="sentence" data-start="281.350" data-end="284.750" id="sentence-85">And that&#x27;s why I don&#x27;t, because I don&#x27;t feel like it&#x27;s that much better.</span> <span class="sentence" data-start="284.750" data-end="287.710" id="sentence-86">I know a lot of people out there would probably disagree.</span> <span class="sentence" data-start="287.710" data-end="288.710" id="sentence-87">There&#x27;s connoisseurs of wine.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="82">재고점에서 가져가면 썩은게 놀라지 않아요</span> <span class="tsentence" data-sentence="83">좋아요, 괜찮아요</span> <span class="tsentence" data-sentence="84">와인과 마찬가지로, 내가 대가를 치르면 맛있으면 좋겠어.</span> <span class="tsentence" data-sentence="85">그게 내가 안하는 이유죠. 왜냐하면 그렇게 나아지는 느낌이 들지 않기 때문입니다.</span> <span class="tsentence" data-sentence="86">많은 사람들이 동의하지 않을 겁니다.</span> <span class="tsentence" data-sentence="87">와인을 잘 아는 사람들이 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="288.710" data-end="289.710" id="sentence-88">I know.</span> <span class="sentence" data-start="289.710" data-end="290.710" id="sentence-89">That&#x27;s the thing.</span> <span class="sentence" data-start="290.710" data-end="295.310" id="sentence-90">Yeah, it really depends on why you&#x27;re- I probably just don&#x27;t have the flavor palette.</span> <span class="sentence" data-start="295.310" data-end="297.310" id="sentence-91">I&#x27;m not experienced enough to know what it should taste like.</span> <span class="sentence" data-start="297.310" data-end="299.310" id="sentence-92">I also don&#x27;t have for coffee.</span> <span class="sentence" data-start="299.310" data-end="303.670" id="sentence-93">Dan has a very refined taste for coffee.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="88">아뇨, 알아요</span> <span class="tsentence" data-sentence="89">그게 문제야</span> <span class="tsentence" data-sentence="90">네, 그건 네가 왜 그런지에 달려있지... 난 맛의 색상을 가지고 있지 않아.</span> <span class="tsentence" data-sentence="91">맛이 어떻게 되는지 알 수 있을 만큼 경험은 없어요.</span> <span class="tsentence" data-sentence="92">커피도 없어요</span> <span class="tsentence" data-sentence="93">댄은 커피에 대해 매우 정교한 취향을 가지고 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="303.670" data-end="305.230" id="sentence-94">And I&#x27;m just like, okay, whatever.</span> <span class="sentence" data-start="305.230" data-end="306.230" id="sentence-95">I just need the caffeine.</span> <span class="sentence" data-start="306.230" data-end="310.990" id="sentence-96">Yeah, I&#x27;m happy with my Keurig pods, but a lot of it is about not whining to spoil myself.</span> <span class="sentence" data-start="310.990" data-end="317.170" id="sentence-97">I don&#x27;t really want to know what amazing wine or coffee tastes like, because then I would feel like I need to pay top dollar for it.</span> <span class="sentence" data-start="317.170" data-end="318.170" id="sentence-98">Yeah, that&#x27;s funny.</span> <span class="sentence" data-start="318.170" data-end="323.690" id="sentence-99">All right, let&#x27;s go into our next one here, which is a day late and a dollar short.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="94">그리고 난 그냥, 괜찮아, 뭐든.</span> <span class="tsentence" data-sentence="95">그냥 카페인이 필요해요</span> <span class="tsentence" data-sentence="96">네, 제 케이리그 팟에 만족하지만 대부분 나 자신을 망치기 위해 불평하지 않는 것에 관한 것입니다.</span> <span class="tsentence" data-sentence="97">정말 멋진 와인이나 커피의 맛을 알고 싶지 않습니다. 왜냐하면 그 때 나는 그것을 위해 엄청난 돈을 지불해야 한다고 생각하기 때문입니다.</span> <span class="tsentence" data-sentence="98">그래, 재밌네</span> <span class="tsentence" data-sentence="99">좋아요, 다음에 들어보죠. 하루 늦고 1달러가 부족합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="323.690" data-end="329.410" id="sentence-100">This means too late to take advantage of an opportunity or lacking what is needed at the right time.</span> <span class="sentence" data-start="329.410" data-end="338.890" id="sentence-101">This happens to me a lot at Costco, where there&#x27;ll be a sale of something that I want to buy, but then I don&#x27;t get there in time and I&#x27;ll get there the day after the sale&#x27;s over.</span> <span class="sentence" data-start="338.890" data-end="341.210" id="sentence-102">I&#x27;m like, I&#x27;m a day late and a dollar short.</span> <span class="sentence" data-start="341.210" data-end="342.210" id="sentence-103">Yes.</span> <span class="sentence" data-start="342.210" data-end="343.210" id="sentence-104">Oh my gosh.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="100">이 말은 기회 를 이용 하기 위해 너무 늦거나 적절한 시간에 필요한 것 을 얻지 못한다는 뜻입니다.</span> <span class="tsentence" data-sentence="101">코스트코에서 이런 일이 자주 발생하죠. 제가 구매하고 싶은 물건이 팔리는 곳이죠. 하지만 그 다음에는 제 시간에 도착하지 못해서 판매가 끝난 다음 날 도착할 겁니다.</span> <span class="tsentence" data-sentence="102">하루 늦고 1달러도 부족해</span> <span class="tsentence" data-sentence="103">- 그래요</span> <span class="tsentence" data-sentence="104">오, 신여.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="343.210" data-end="351.850" id="sentence-105">Well, that&#x27;s why I get so stressed out on things like Prime Day and Black Friday sales and just I get very nervous about missing these things.</span> <span class="sentence" data-start="352.610" data-end="357.730" id="sentence-106">I always think, okay, next time I&#x27;m going to plan ahead and think, what am I going to want to actually buy?</span> <span class="sentence" data-start="357.730" data-end="358.730" id="sentence-107">But I never do.</span> <span class="sentence" data-start="358.730" data-end="361.570" id="sentence-108">And then I just end up getting stressed out and buying nothing.</span> <span class="sentence" data-start="361.570" data-end="363.880" id="sentence-109">Here&#x27;s a couple of examples.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="105">그래서 프라임 데이와 블랙 프라이데이 매출과 같은 일에 너무 스트레스를 받고 이런 것들을 놓치는 것에 대해 매우 긴장합니다.</span> <span class="tsentence" data-sentence="106">저는 항상 이렇게 생각합니다. 다음 번에 제가 미리 계획을 세우고 생각해보면, 제가 실제로 무엇을 구매하고 싶을까요?</span> <span class="tsentence" data-sentence="107">하지만 난 절대 안해요.</span> <span class="tsentence" data-sentence="108">그리고 결국 스트레스를 받고 아무것도 안 사게 되죠.</span> <span class="tsentence" data-sentence="109">여기 몇 가지 예가 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="363.880" data-end="370.230" id="sentence-110">By the time he applied for the scholarship, the deadline had passed, so he was a day late and a dollar short.</span> <span class="sentence" data-start="370.230" data-end="371.230" id="sentence-111">Right.</span> <span class="sentence" data-start="371.230" data-end="375.950" id="sentence-112">And again, yeah, so you see, it doesn&#x27;t always have to be about actual dollars, right?</span> <span class="sentence" data-start="375.950" data-end="377.390" id="sentence-113">It&#x27;s just that he was late.</span> <span class="sentence" data-start="377.390" data-end="378.390" id="sentence-114">Exactly.</span> <span class="sentence" data-start="378.390" data-end="379.390" id="sentence-115">He would have gotten dollars for the scholarship.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="110">장학금을 신청할 때, 기간이 지나갔기 때문에 하루 늦었고 1달러도 부족했습니다.</span> <span class="tsentence" data-sentence="111">네, 맞아요</span> <span class="tsentence" data-sentence="112">그리고 다시 말하지만, 예, 보시다시피, 그것은 항상 실제 달러에 관한 것이 아닙니다, 그렇죠?</span> <span class="tsentence" data-sentence="113">그가 늦었기 때문이야</span> <span class="tsentence" data-sentence="114">- 맞아요</span> <span class="tsentence" data-sentence="115">그는 장학금에 대해 달러를 얻었을 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="380.350" data-end="383.150" id="sentence-116">And the actual amount of money doesn&#x27;t really matter.</span> <span class="sentence" data-start="383.150" data-end="388.260" id="sentence-117">It just means you were too late to take advantage of whatever opportunity.</span> <span class="sentence" data-start="388.260" data-end="391.380" id="sentence-118">Or just, I feel like I&#x27;m always a day late and a dollar short.</span> <span class="sentence" data-start="391.380" data-end="393.540" id="sentence-119">Yeah, that&#x27;s me for sure.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="116">그리고 실제 금액은 중요하지 않습니다.</span> <span class="tsentence" data-sentence="117">그건 당신이 기회를 잡기 위해 너무 늦었음을 의미합니다.</span> <span class="tsentence" data-sentence="118">아니면 항상 하루 늦고 1달러도 빠진 것처럼 느껴집니다.</span> <span class="tsentence" data-sentence="119">그래, 그건 확실히 나야</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="393.540" data-end="403.180" id="sentence-120">And interestingly, a lot of these longer expressions like this, we shorten, like the grass is always greener on the other side, we&#x27;ll just say grass is greener and that&#x27;s sort of the shortened version.</span> <span class="sentence" data-start="403.180" data-end="405.060" id="sentence-121">But there&#x27;s not really a shortened version of this.</span> <span class="sentence" data-start="405.060" data-end="408.580" id="sentence-122">You can&#x27;t just say, oh, day late or dollar short.</span> <span class="sentence" data-start="408.580" data-end="409.580" id="sentence-123">It&#x27;s like, wait, what?</span> <span class="sentence" data-start="409.580" data-end="412.750" id="sentence-124">We really use the whole chunk, wouldn&#x27;t you say?</span> <span class="sentence" data-start="412.750" data-end="413.750" id="sentence-125">I think so.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="120">흥미롭게도, 이런 긴 표현의 대부분은 짧아집니다. 그 반대편에 잔디가 항상 친환경적입니다.</span> <span class="tsentence" data-sentence="121">하지만 단축된 버전은 없습니다.</span> <span class="tsentence" data-sentence="122">하루 늦거나 달러가 부족하다고 말할 수는 없습니다.</span> <span class="tsentence" data-sentence="123">잠깐만요, 뭐죠?</span> <span class="tsentence" data-sentence="124">우리는 정말 전체 조각을 사용합니다, 당신은 그것을 말할 수 없습니다?</span> <span class="tsentence" data-sentence="125">- 그럴 것 같아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="413.750" data-end="415.390" id="sentence-126">I don&#x27;t really see what you would chop off.</span> <span class="sentence" data-start="415.390" data-end="424.310" id="sentence-127">No, because if I&#x27;m going to say like, oh, it&#x27;s a dollar short, someone would assume I&#x27;m actually talking about being one dollar short paying for something, right?</span> <span class="sentence" data-start="424.310" data-end="429.900" id="sentence-128">They wouldn&#x27;t really associate it with this expression unless you use the entire thing.</span> <span class="sentence" data-start="429.900" data-end="430.900" id="sentence-129">Exactly.</span> <span class="sentence" data-start="430.900" data-end="431.900" id="sentence-130">Exactly.</span> <span class="sentence" data-start="431.900" data-end="432.900" id="sentence-131">Here&#x27;s another one.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="126">네가 뭘 잘라내는지 모르겠어</span> <span class="tsentence" data-sentence="127">아니, 만약 제가 이렇게 말한다면, 오, 1달러가 부족하다고 한다면, 누군가가 제가 실제로 한 달러가 부족해서 어떤 것을 지불하고 있다고 가정할 겁니다.</span> <span class="tsentence" data-sentence="128">이 표현과 연관짓는 것은 아닙니다. 여러분이 전체적인 표현을 사용하지 않는 한 말이죠.</span> <span class="tsentence" data-sentence="129">- 맞아요</span> <span class="tsentence" data-sentence="130">- 맞아요</span> <span class="tsentence" data-sentence="131">여기 또 하나 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="432.900" data-end="433.900" id="sentence-132">A $10 word.</span> <span class="sentence" data-start="433.900" data-end="442.580" id="sentence-133">So this is a long or sophisticated word that sounds impressive, but maybe unnecessarily complicated.</span> <span class="sentence" data-start="442.580" data-end="443.580" id="sentence-134">Here&#x27;s an example.</span> <span class="sentence" data-start="443.580" data-end="445.460" id="sentence-135">Did you just say ameliorate?</span> <span class="sentence" data-start="445.460" data-end="446.460" id="sentence-136">That&#x27;s a $10 word.</span> <span class="sentence" data-start="446.460" data-end="447.790" id="sentence-137">I do this sometimes.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="132">10달러짜리 단어.</span> <span class="tsentence" data-sentence="133">그래서 이것은 길거나 정교한 단어입니다. 인상적이지만 불필요하게 복잡해 보일 수도 있습니다.</span> <span class="tsentence" data-sentence="134">여기 한 예가 있습니다.</span> <span class="tsentence" data-sentence="135">개선하라고 했나?</span> <span class="tsentence" data-sentence="136">10달러짜리 단어입니다.</span> <span class="tsentence" data-sentence="137">가끔 이런 짓을 하기도 합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="447.790" data-end="451.710" id="sentence-138">I&#x27;m going to say a really fancy, impressive word, especially if it&#x27;s just casual conversation.</span> <span class="sentence" data-start="451.710" data-end="453.870" id="sentence-139">It almost feels like too formal for the occasion.</span> <span class="sentence" data-start="453.870" data-end="456.990" id="sentence-140">I might call it out and be like, wow, $10 word.</span> <span class="sentence" data-start="456.990" data-end="466.510" id="sentence-141">That makes me think always of Ross on Friends that he was always using this high level vocabulary and they would always get irritated with him because it was just unnecessary.</span> <span class="sentence" data-start="466.510" data-end="467.510" id="sentence-142">Oh, that&#x27;s funny.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="138">정말 멋지고 인상 깊은 단어를 말씀드리겠습니다. 특히 순식간에 대화를 한다면요.</span> <span class="tsentence" data-sentence="139">거의 너무 공식적인 느낌입니다.</span> <span class="tsentence" data-sentence="140">내 말은 10달러가 될 수도 있습니다.</span> <span class="tsentence" data-sentence="141">로스는 항상 높은 수준의 어휘를 사용했고, 그들은 항상 불필요한 일이었기 때문에 그를 짜증나게 했습니다.</span> <span class="tsentence" data-sentence="142">오, 재미있어요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="467.510" data-end="468.510" id="sentence-143">They would like point it out.</span> <span class="sentence" data-start="469.470" data-end="471.590" id="sentence-144">He was always using $10 words.</span> <span class="sentence" data-start="471.590" data-end="472.590" id="sentence-145">Yeah, $10 words.</span> <span class="sentence" data-start="472.590" data-end="473.590" id="sentence-146">So maybe Ross.</span> <span class="sentence" data-start="473.590" data-end="475.270" id="sentence-147">That&#x27;s funny.</span> <span class="sentence" data-start="475.270" data-end="478.070" id="sentence-148">This reminds me of Bowen Yang on a podcast.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="143">그들은 그것을 지적하고 싶어합니다.</span> <span class="tsentence" data-sentence="144">그는 항상 10달러짜리 단어를 사용했습니다.</span> <span class="tsentence" data-sentence="145">그래, 10달러 단어</span> <span class="tsentence" data-sentence="146">그럼 스일지도 몰라</span> <span class="tsentence" data-sentence="147">재미있어요</span> <span class="tsentence" data-sentence="148">이것은 보웬 양의 포드캐스트를 떠올리게 합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="478.070" data-end="479.870" id="sentence-149">He used to be on SNL.</span> <span class="sentence" data-start="479.870" data-end="483.470" id="sentence-150">His podcast is called Les Culturistas and he&#x27;s always using $10 words.</span> <span class="sentence" data-start="483.470" data-end="485.950" id="sentence-151">He has a really impressive vocabulary.</span> <span class="sentence" data-start="485.950" data-end="488.510" id="sentence-152">I&#x27;m always like, oh, sometimes I have to look at the words.</span> <span class="sentence" data-start="488.510" data-end="489.510" id="sentence-153">What does that mean?</span> <span class="sentence" data-start="489.510" data-end="490.510" id="sentence-154">I know he&#x27;s so funny.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="149">SNL에 출연했지</span> <span class="tsentence" data-sentence="150">그의 팟캐스트는 Les Culturistas라고 불립니다. 그는 항상 10달러짜리 단어를 사용합니다.</span> <span class="tsentence" data-sentence="151">그는 정말 인상적인 어휘를 가지고 있습니다.</span> <span class="tsentence" data-sentence="152">저는 항상 이런 생각이 들어요. 가끔은 단어들을 살펴봐야 합니다.</span> <span class="tsentence" data-sentence="153">그게 무슨 뜻이야?</span> <span class="tsentence" data-sentence="154">너무 재미있다는 걸 알아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="490.510" data-end="491.510" id="sentence-155">I love him.</span> <span class="sentence" data-start="491.510" data-end="492.510" id="sentence-156">And Matt Rogers is the co-host.</span> <span class="sentence" data-start="492.510" data-end="494.760" id="sentence-157">I love that podcast.</span> <span class="sentence" data-start="494.760" data-end="496.560" id="sentence-158">But I did see him on SNL.</span> <span class="sentence" data-start="496.560" data-end="498.160" id="sentence-159">That&#x27;s where I got to know him.</span> <span class="sentence" data-start="499.040" data-end="502.000" id="sentence-160">He&#x27;s just done some really, really funny things.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="155">난 그를 사랑해</span> <span class="tsentence" data-sentence="156">그리고 맷 로저스가 공동 진행자입니다.</span> <span class="tsentence" data-sentence="157">저는 그 팟캐스트를 좋아합니다.</span> <span class="tsentence" data-sentence="158">하지만 SNL에서 봤어요</span> <span class="tsentence" data-sentence="159">거기서 그를 알게 됐어요.</span> <span class="tsentence" data-sentence="160">그는 정말 재밌는 일을 했습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="502.000" data-end="504.240" id="sentence-161">He was the iceberg for the Titanic.</span> <span class="sentence" data-start="504.240" data-end="506.480" id="sentence-162">Yes, that&#x27;s one of the ones I was thinking.</span> <span class="sentence" data-start="506.480" data-end="508.320" id="sentence-163">He ran into me.</span> <span class="sentence" data-start="508.320" data-end="510.480" id="sentence-164">But everything he did was so good.</span> <span class="sentence" data-start="510.480" data-end="511.680" id="sentence-165">I think he&#x27;s so funny.</span> <span class="sentence" data-start="511.680" data-end="513.840" id="sentence-166">And Fran Lebowitz, did you see that one?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="161">그는 타이타닉의 빙산이었습니다.</span> <span class="tsentence" data-sentence="162">그래, 내가 생각했던 것 중 하나죠.</span> <span class="tsentence" data-sentence="163">날 만났어</span> <span class="tsentence" data-sentence="164">하지만 그가 한 일은 너무 좋았습니다.</span> <span class="tsentence" data-sentence="165">정말 재미있다고 생각해요.</span> <span class="tsentence" data-sentence="166">그리고 프랭 레보비츠, 그쪽을 봤어?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="513.840" data-end="515.360" id="sentence-167">Oh, I don&#x27;t think so.</span> <span class="sentence" data-start="515.360" data-end="516.960" id="sentence-168">Oh, you know who that is, right?</span> <span class="sentence" data-start="517.520" data-end="518.800" id="sentence-169">Yes, the nanny, right?</span> <span class="sentence" data-start="519.360" data-end="519.920" id="sentence-170">No, no, no.</span> <span class="sentence" data-start="519.920" data-end="520.800" id="sentence-171">That&#x27;s Fran Drescher.</span> <span class="sentence" data-start="520.800" data-end="522.320" id="sentence-172">Okay, I&#x27;ll text you later.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="167">오, 그렇게 생각하지 않아요.</span> <span class="tsentence" data-sentence="168">그 사람이 누군지 아세요?</span> <span class="tsentence" data-sentence="169">네, 보급자 맞죠?</span> <span class="tsentence" data-sentence="170">아뇨, 아뇨.</span> <span class="tsentence" data-sentence="171">프랭 드레셔입니다.</span> <span class="tsentence" data-sentence="172">좋아, 나중에 문자드리죠.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="522.320" data-end="523.520" id="sentence-173">Okay, we&#x27;ll have to hop line.</span> <span class="sentence" data-start="523.520" data-end="524.160" id="sentence-174">We&#x27;ll figure that out.</span> <span class="sentence" data-start="525.200" data-end="527.920" id="sentence-175">Okay, then there&#x27;s the million dollar question.</span> <span class="sentence" data-start="528.080" data-end="532.320" id="sentence-176">Which is the most important or difficult question to answer in a particular situation.</span> <span class="sentence" data-start="532.320" data-end="540.830" id="sentence-177">So for example, we&#x27;ve developed a great marketing strategy, but the million dollar question is whether it will actually attract new customers.</span> <span class="sentence" data-start="541.470" data-end="544.670" id="sentence-178">Yes, and we often use this as a response to someone, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="173">좋아, 줄을 밟아야 돼.</span> <span class="tsentence" data-sentence="174">우리가 알아낼 거야</span> <span class="tsentence" data-sentence="175">그 다음에는 백만 달러의 질문입니다.</span> <span class="tsentence" data-sentence="176">어떤 상황에서 가장 중요한 질문이나 답하기 어려운 질문입니다.</span> <span class="tsentence" data-sentence="177">예를 들어, 우리는 훌륭한 마케팅 전략을 개발했습니다. 하지만 백만 달러의 질문은 새로운 고객을 끌어들일 것인가 하는 것입니다.</span> <span class="tsentence" data-sentence="178">예, 그리고 우리는 종종 이것을 누군가에게 응답으로 사용합니다, 그렇죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="544.670" data-end="546.510" id="sentence-179">So let&#x27;s do a little mini role play here.</span> <span class="sentence" data-start="546.510" data-end="547.630" id="sentence-180">Mark is usually late.</span> <span class="sentence" data-start="547.630" data-end="548.910" id="sentence-181">What time do you think he&#x27;ll be here?</span> <span class="sentence" data-start="549.730" data-end="551.810" id="sentence-182">That&#x27;s the million dollar question.</span> <span class="sentence" data-start="551.810" data-end="552.530" id="sentence-183">Exactly, right?</span> <span class="sentence" data-start="552.530" data-end="555.570" id="sentence-184">So what it means is your guess is as good as mine.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="179">그래서 여기 작은 역할 플레이를 해 봅시다.</span> <span class="tsentence" data-sentence="180">마크는 보통 늦는다.</span> <span class="tsentence" data-sentence="181">몇시에 올 것 같습니까?</span> <span class="tsentence" data-sentence="182">그게 백만 달러의 질문입니다.</span> <span class="tsentence" data-sentence="183">정확히요?</span> <span class="tsentence" data-sentence="184">즉, 당신의 추측은 내 생각만큼 좋은 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="555.570" data-end="556.770" id="sentence-185">That&#x27;s a great question.</span> <span class="sentence" data-start="556.770" data-end="558.450" id="sentence-186">We&#x27;ll use this junk to mean that.</span> <span class="sentence" data-start="558.450" data-end="560.290" id="sentence-187">Yes, yes.</span> <span class="sentence" data-start="560.290" data-end="563.570" id="sentence-188">Hi, I&#x27;m Lexi, your friend and jeweler at Shane Company.</span> <span class="sentence" data-start="563.570" data-end="568.770" id="sentence-189">We&#x27;ll help you find last minute gifts that don&#x27;t look last minute, even if you&#x27;re still planning to propose.</span> <span class="sentence" data-start="568.770" data-end="573.890" id="sentence-190">At Shane Company, we&#x27;ll show you perfect gifts at perfect prices, in stock and ready to give.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="185">좋은 질문입니다.</span> <span class="tsentence" data-sentence="186">우리가 이 쓰레기를 의미로 쓸 겁니다.</span> <span class="tsentence" data-sentence="187">그래, 그래.</span> <span class="tsentence" data-sentence="188">안녕하세요, 저는 렉시입니다. 셰인 회사에서 당신의 친구이자 보석사입니다.</span> <span class="tsentence" data-sentence="189">마지막 순간의 선물을 찾을 수 있도록 도와줄게요. 아직 제안할 계획에도 불구하고 마지막 순간처럼 보이지 않는 선물이죠.</span> <span class="tsentence" data-sentence="190">셰인 회사에서는 완벽한 선물과 완벽한 가격에 선장하고 기꺼이 줄 수 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="573.890" data-end="579.890" id="sentence-191">Like hand-matched diamond studs, 14 karat gold chains, or the ultimate gift, a beautiful engagement ring.</span> <span class="sentence" data-start="579.890" data-end="583.490" id="sentence-192">We have longer store hours so you can skip the crowds and shop when you want.</span> <span class="sentence" data-start="583.490" data-end="588.290" id="sentence-193">Or visit us at shaneco.com because a friend wants you to be a holiday hero.</span> <span class="sentence" data-start="588.290" data-end="590.450" id="sentence-194">Shane Company, your friend and jeweler.</span> <span class="sentence" data-start="590.450" data-end="591.650" id="sentence-195">All right, let&#x27;s do a role play here.</span> <span class="sentence" data-start="591.650" data-end="594.610" id="sentence-196">You and I are friends planning a weekend getaway.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="191">손잡이 다이아몬드 톱니, 14칼라트 금 연쇄, 또는 최고의 선물, 아름다운 약혼 반지.</span> <span class="tsentence" data-sentence="192">우리는 더 긴 점포 시간을 가지고 있습니다. 그래서 당신은 군중을 건너뛰고 원하는 시간에 쇼핑 할 수 있습니다.</span> <span class="tsentence" data-sentence="193">또는 Shaneco.com에 방문해 보세요. 왜냐하면 친구가 당신이 크리스마스 히어로가 되길 원하기 때문입니다.</span> <span class="tsentence" data-sentence="194">셰인 회사, 당신의 친구이자 보석사.</span> <span class="tsentence" data-sentence="195">좋아, 여기서 역할 놀이를 해봅시다.</span> <span class="tsentence" data-sentence="196">너와 나는 주말 휴가를 계획하고 있는 친구야</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="594.610" data-end="595.890" id="sentence-197">How fun would that be, Michelle?</span> <span class="sentence" data-start="596.910" data-end="597.470" id="sentence-198">Let&#x27;s do it.</span> <span class="sentence" data-start="597.470" data-end="598.510" id="sentence-199">That would be really fun.</span> <span class="sentence" data-start="598.510" data-end="599.950" id="sentence-200">I&#x27;ll start us out.</span> <span class="sentence" data-start="599.950" data-end="601.950" id="sentence-201">Have you booked the hotel yet?</span> <span class="sentence" data-start="601.950" data-end="605.230" id="sentence-202">Yes, but I had to pay top dollar for a room near the beach.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="197">얼마나 재미있지, 미셸?</span> <span class="tsentence" data-sentence="198">해보자</span> <span class="tsentence" data-sentence="199">정말 재미있겠지</span> <span class="tsentence" data-sentence="200">내가 시작하겠습니다.</span> <span class="tsentence" data-sentence="201">호텔을 예약했나요?</span> <span class="tsentence" data-sentence="202">그래요, 하지만 해변 근처에 있는 방에 대가를 치러야 했습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="605.230" data-end="608.430" id="sentence-203">Everything was almost twice as expensive as I expected.</span> <span class="sentence" data-start="608.430" data-end="609.070" id="sentence-204">Bummer.</span> <span class="sentence" data-start="609.070" data-end="610.990" id="sentence-205">Sounds like we&#x27;re a day late and a dollar short.</span> <span class="sentence" data-start="611.940" data-end="612.500" id="sentence-206">I know.</span> <span class="sentence" data-start="613.060" data-end="618.020" id="sentence-207">I also looked at some travel reviews and one person described the hotel as exquisite.</span> <span class="sentence" data-start="618.020" data-end="619.620" id="sentence-208">Well, that&#x27;s a $10 word.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="203">모든 것이 예상보다 거의 두 배 더 비싸었습니다.</span> <span class="tsentence" data-sentence="204">아쉽네요.</span> <span class="tsentence" data-sentence="205">하루 늦고 1달러도 빠진 것 같네요</span> <span class="tsentence" data-sentence="206">아뇨, 알아요</span> <span class="tsentence" data-sentence="207">몇몇 여행 리뷰를 봤는데 한 사람이 호텔을 멋지게 묘사했습니다.</span> <span class="tsentence" data-sentence="208">10달러짜리 말이에요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="619.620" data-end="621.220" id="sentence-209">Yeah, hopefully it&#x27;s accurate.</span> <span class="sentence" data-start="621.220" data-end="622.960" id="sentence-210">I love a nice hotel.</span> <span class="sentence" data-start="622.960" data-end="623.360" id="sentence-211">Same.</span> <span class="sentence" data-start="623.360" data-end="625.680" id="sentence-212">And it was hard to tell from the pictures and reviews.</span> <span class="sentence" data-start="625.680" data-end="628.480" id="sentence-213">It looks like some rooms have been remodeled.</span> <span class="sentence" data-start="628.480" data-end="632.000" id="sentence-214">Well, I guess the million dollar question is will we get an updated room?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="209">그래, 정확하길 바랍니다.</span> <span class="tsentence" data-sentence="210">좋은 호텔을 좋아합니다.</span> <span class="tsentence" data-sentence="211">나도 마찬가지야.</span> <span class="tsentence" data-sentence="212">그리고 사진과 리뷰를 보면 알기가 어려웠습니다.</span> <span class="tsentence" data-sentence="213">몇 개의 방이 리모델링된 것 같습니다.</span> <span class="tsentence" data-sentence="214">백만 달러의 질문은 우리가 업데이트 된 방을 얻을 수 있을까요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="632.000" data-end="633.280" id="sentence-215">Fingers crossed.</span> <span class="sentence" data-start="633.280" data-end="634.080" id="sentence-216">Yes.</span> <span class="sentence" data-start="634.080" data-end="634.640" id="sentence-217">This happens.</span> <span class="sentence" data-start="634.640" data-end="638.240" id="sentence-218">There&#x27;s a resort that we go to in Rocky Point that&#x27;s older.</span> <span class="sentence" data-start="638.240" data-end="642.720" id="sentence-219">And if rooms have been remodeled, it&#x27;s like so nice, really fantastic.</span> <span class="sentence" data-start="642.800" data-end="646.160" id="sentence-220">And if they haven&#x27;t been, it&#x27;s all so old.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="215">손가락이 횡단됐어</span> <span class="tsentence" data-sentence="216">- 그래요</span> <span class="tsentence" data-sentence="217">이런 일이 일어납니다.</span> <span class="tsentence" data-sentence="218">로키 포인트에서 우리가 찾는 리조트는 더 오래된 곳이죠.</span> <span class="tsentence" data-sentence="219">방이 리모델링됐다면 정말 멋지죠.</span> <span class="tsentence" data-sentence="220">만약 그렇지 않다면, 모든 것이 너무 오래되었습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="646.160" data-end="651.360" id="sentence-221">And you can kind of sometimes tell from the pictures because usually you just book it on Airbnb or VRBO.</span> <span class="sentence" data-start="651.360" data-end="653.680" id="sentence-222">Sometimes you can&#x27;t really tell from the pictures.</span> <span class="sentence" data-start="653.680" data-end="655.360" id="sentence-223">So sometimes it&#x27;s a surprise.</span> <span class="sentence" data-start="655.360" data-end="656.720" id="sentence-224">That&#x27;s the million dollar question.</span> <span class="sentence" data-start="656.720" data-end="657.920" id="sentence-225">Will it be updated or not?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="221">그리고 가끔은 사진을 보면 알 수 있습니다. 왜냐하면 보통 Airbnb나 VRBO에서 예약하기 때문이죠.</span> <span class="tsentence" data-sentence="222">가끔은 사진을 보면 알 수 없습니다.</span> <span class="tsentence" data-sentence="223">그래서 가끔은 깜짝 놀랄 일이죠.</span> <span class="tsentence" data-sentence="224">그게 백만 달러의 질문입니다.</span> <span class="tsentence" data-sentence="225">업데이트될까요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="660.400" data-end="661.840" id="sentence-226">All right, let&#x27;s go through.</span> <span class="sentence" data-start="661.840" data-end="663.220" id="sentence-227">Yeah, go ahead.</span> <span class="sentence" data-start="663.220" data-end="663.620" id="sentence-228">All right.</span> <span class="sentence" data-start="663.620" data-end="668.580" id="sentence-229">So first I said yes, but I had to pay top dollar for a room near the beach.</span> <span class="sentence" data-start="669.380" data-end="671.460" id="sentence-230">So that would mean it was really expensive.</span> <span class="sentence" data-start="671.460" data-end="674.980" id="sentence-231">You were kind of paying more than you would expect, definitely.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="226">좋아, 지나가자.</span> <span class="tsentence" data-sentence="227">그래, 가자</span> <span class="tsentence" data-sentence="228">- 알았어</span> <span class="tsentence" data-sentence="229">그래서 먼저 동의했지만 해변 근처에 있는 방을 위해 엄청난 돈을 지불해야 했습니다.</span> <span class="tsentence" data-sentence="230">그건 정말 비싸다는 뜻이죠.</span> <span class="tsentence" data-sentence="231">당신이 예상했던 것보다 더 많은 돈을 지불했지, 확실히.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="675.780" data-end="678.500" id="sentence-232">And this often happens at hotels, especially beachside resorts.</span> <span class="sentence" data-start="679.380" data-end="687.220" id="sentence-233">Depending on the view, you&#x27;ll get a room that is a garden view or the view is like the back of the building is going to be less expensive.</span> <span class="sentence" data-start="687.220" data-end="691.620" id="sentence-234">Those beachfront rooms, the ocean view rooms, you&#x27;re going to be paying top dollar.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="232">그리고 이것은 종종 호텔, 특히 해변가에 있는 휴양지에서 발생합니다.</span> <span class="tsentence" data-sentence="233">전망에 따라 정원 전망이 있는 방을 얻을 수 있습니다. 아니면 건물 뒷면이 더 저렴하게 보이는 것 같습니다.</span> <span class="tsentence" data-sentence="234">해변가에 있는 객실, 바다를 바라보는 객실들, 당신은 최고의 돈을 지불할 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="694.080" data-end="701.600" id="sentence-235">And then I said, sounds like we&#x27;re a day late and a dollar short because you said everything was booked up twice as expensive as you thought.</span> <span class="sentence" data-start="701.600" data-end="705.920" id="sentence-236">It&#x27;s the kind of thing where if we had booked ahead of time, we probably would have saved some money.</span> <span class="sentence" data-start="705.920" data-end="707.280" id="sentence-237">So that&#x27;s the perfect way to say this.</span> <span class="sentence" data-start="707.280" data-end="708.480" id="sentence-238">Like, oh, dang it.</span> <span class="sentence" data-start="708.480" data-end="710.160" id="sentence-239">Day late, dollar short.</span> <span class="sentence" data-start="710.160" data-end="710.960" id="sentence-240">Missed it, yeah.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="235">그리고 제가 말했죠. 우리가 하루 늦고 1달러가 부족해졌다고요. 왜냐하면 모든게 생각보다 2배 더 비싸다고 하셨거든요.</span> <span class="tsentence" data-sentence="236">만약 우리가 미리 예약했다면 돈을 절약할 수 있었을 겁니다.</span> <span class="tsentence" data-sentence="237">이렇게 표현할 수 있는 완벽한 방법입니다.</span> <span class="tsentence" data-sentence="238">젠장</span> <span class="tsentence" data-sentence="239">하루 늦어, 달러가 부족해.</span> <span class="tsentence" data-sentence="240">놓쳤어</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="711.920" data-end="715.520" id="sentence-241">And then I said, and one person described the hotel as exquisite.</span> <span class="sentence" data-start="715.520" data-end="717.440" id="sentence-242">That&#x27;s a $10 word.</span> <span class="sentence" data-start="717.440" data-end="718.720" id="sentence-243">Yeah, just a way to say that.</span> <span class="sentence" data-start="718.720" data-end="720.640" id="sentence-244">That&#x27;s a pretty impressive word.</span> <span class="sentence" data-start="720.640" data-end="725.040" id="sentence-245">And then I said, I guess the million dollar question is, will we get an updated room?</span> <span class="sentence" data-start="725.040" data-end="728.480" id="sentence-246">Just a fun way to say like an important question, a big question.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="241">그리고 제가 말했죠. 한 사람이 호텔을 훌륭하다고 묘사했습니다.</span> <span class="tsentence" data-sentence="242">10달러짜리 단어입니다.</span> <span class="tsentence" data-sentence="243">그래, 그렇게 표현하는 방법일 뿐이야</span> <span class="tsentence" data-sentence="244">꽤 인상 깊은 단어입니다.</span> <span class="tsentence" data-sentence="245">그리고 나서 제가 말했죠. 백만 달러의 질문은, 우리가 업데이트된 방을 얻을 수 있을까요?</span> <span class="tsentence" data-sentence="246">중요한 질문이나 큰 질문을 하는 재미있는 방법일 뿐입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="730.740" data-end="731.620" id="sentence-247">All right.</span> <span class="sentence" data-start="731.620" data-end="733.140" id="sentence-248">Well, this was really fun.</span> <span class="sentence" data-start="733.140" data-end="737.620" id="sentence-249">So guys, remember, we said that this was part two of a series.</span> <span class="sentence" data-start="737.620" data-end="740.260" id="sentence-250">So if you want to listen to part one, you haven&#x27;t heard it yet.</span> <span class="sentence" data-start="740.260" data-end="740.980" id="sentence-251">Go on over.</span> <span class="sentence" data-start="740.980" data-end="745.300" id="sentence-252">It was episode 2741, and it was called, Want to Get More Bang for Your Buck?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="247">- 알았어</span> <span class="tsentence" data-sentence="248">정말 재미있었어요</span> <span class="tsentence" data-sentence="249">그래서 여러분, 기억하세요, 우리는 이것이 시리즈의 두 번째 부분이라고 말했습니다.</span> <span class="tsentence" data-sentence="250">그래서 첫 번째 부분을 듣고 싶다면 아직 들어본 적이 없습니다.</span> <span class="tsentence" data-sentence="251">가자.</span> <span class="tsentence" data-sentence="252">2741번 에피소드였는데 제목은 &quot;네 버크를 위해 더 많은 뱅을 얻으려 하는가?&quot;</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="745.300" data-end="746.500" id="sentence-253">Part one.</span> <span class="sentence" data-start="746.500" data-end="750.420" id="sentence-254">Yes, expressions and idioms similar to these, but where we use buck.</span> <span class="sentence" data-start="750.420" data-end="754.500" id="sentence-255">And keep in mind, you can&#x27;t just say dollar instead of buck, right?</span> <span class="sentence" data-start="754.500" data-end="757.540" id="sentence-256">For these, you cannot say like a day late and a buck short.</span> <span class="sentence" data-start="757.540" data-end="758.980" id="sentence-257">Or we pay top bucks.</span> <span class="sentence" data-start="758.980" data-end="760.900" id="sentence-258">We don&#x27;t interchange them, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="253">첫 번째 부분.</span> <span class="tsentence" data-sentence="254">예, 이런 표현과 어휘들이 있지만, 우리가 버크를 사용하는 곳이죠.</span> <span class="tsentence" data-sentence="255">그리고 기억하세요, 돈 대신 달러라고 말할 수는 없습니다, 그렇죠?</span> <span class="tsentence" data-sentence="256">이런 사람들에게는 하루 늦고 1달러도 빠진다고 말할 수 없습니다.</span> <span class="tsentence" data-sentence="257">아니면 큰 돈을 지불할 수도 있습니다.</span> <span class="tsentence" data-sentence="258">우리가 교환하지 않죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="760.900" data-end="765.060" id="sentence-259">These, you have to use the word in this chunk, use it as a chunk.</span> <span class="sentence" data-start="765.060" data-end="766.580" id="sentence-260">So yeah, really interesting.</span> <span class="sentence" data-start="766.580" data-end="767.380" id="sentence-261">Good point.</span> <span class="sentence" data-start="767.380" data-end="768.180" id="sentence-262">Good point.</span> <span class="sentence" data-start="768.180" data-end="768.660" id="sentence-263">Awesome.</span> <span class="sentence" data-start="768.660" data-end="770.100" id="sentence-264">Great phrases today.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="259">이 단어들은 이 부분의 단어로서 사용되어야 합니다.</span> <span class="tsentence" data-sentence="260">정말 흥미롭죠.</span> <span class="tsentence" data-sentence="261">좋은 점입니다.</span> <span class="tsentence" data-sentence="262">좋은 점입니다.</span> <span class="tsentence" data-sentence="263">정말 멋지네요</span> <span class="tsentence" data-sentence="264">오늘 멋진 문장입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="770.100" data-end="771.140" id="sentence-265">Excellent vocab.</span> <span class="sentence" data-start="771.140" data-end="776.500" id="sentence-266">These are all going to be really fun whenever you&#x27;re chatting about money, what you pay for things.</span> <span class="sentence" data-start="776.500" data-end="779.010" id="sentence-267">All of these expressions will come in handy.</span> <span class="sentence" data-start="779.010" data-end="779.890" id="sentence-268">Yes.</span> <span class="sentence" data-start="779.890" data-end="780.690" id="sentence-269">All right, Aubrey.</span> <span class="sentence" data-start="780.690" data-end="782.530" id="sentence-270">Well, I&#x27;m glad we got a chance to talk.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="265">훌륭한 어휘.</span> <span class="tsentence" data-sentence="266">이 모든 것이 정말 재미있게 될 것입니다. 돈에 대해 이야기 할 때, 어떤 물건에 대해 지불하는 것에 대해 이야기할 때.</span> <span class="tsentence" data-sentence="267">이 모든 표현은 유용하게 쓰일 것입니다.</span> <span class="tsentence" data-sentence="268">- 그래요</span> <span class="tsentence" data-sentence="269">좋아, 오브리</span> <span class="tsentence" data-sentence="270">대화할 수 있어 다행이군</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="782.530" data-end="784.050" id="sentence-271">And thank you, everyone, for listening.</span> <span class="sentence" data-start="784.050" data-end="784.263" id="sentence-272">Yes.</span> <span class="sentence" data-start="784.263" data-end="784.690" id="sentence-273">Awesome.</span> <span class="sentence" data-start="784.690" data-end="785.810" id="sentence-274">See you next time.</span> <span class="sentence" data-start="785.810" data-end="786.210" id="sentence-275">All right.</span> <span class="sentence" data-start="786.210" data-end="791.100" id="sentence-276">Bye.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="271">여러분들 모두 들어주셔서 감사합니다.</span> <span class="tsentence" data-sentence="272">- 그래요</span> <span class="tsentence" data-sentence="273">정말 멋지네요</span> <span class="tsentence" data-sentence="274">다음번에 보자</span> <span class="tsentence" data-sentence="275">- 알았어</span> <span class="tsentence" data-sentence="276">안녕하세요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="791.100" data-end="793.820" id="sentence-277">Thanks for listening to All Ears English.</span> <span class="sentence" data-start="793.900" data-end="796.220" id="sentence-278">Would you like to know your English level?</span> <span class="sentence" data-start="796.220" data-end="797.660" id="sentence-279">Take our two-minute quiz.</span> <span class="sentence" data-start="797.660" data-end="802.380" id="sentence-280">Go to allearsenglish.com forward slash fluency score.</span> <span class="sentence" data-start="802.380" data-end="810.300" id="sentence-281">And if you believe in connection, not perfection, then hit subscribe now to make sure you don&#x27;t miss anything.</span> <span class="sentence" data-start="810.300" data-end="811.740" id="sentence-282">See you next time.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="277">&quot;All Ears English&quot;을 들어주셔서 감사합니다.</span> <span class="tsentence" data-sentence="278">영어 수준을 알고 싶으세요?</span> <span class="tsentence" data-sentence="279">2분짜리 퀴즈를 해보세요.</span> <span class="tsentence" data-sentence="280">allearsenglish.com로 이동하세요.</span> <span class="tsentence" data-sentence="281">그리고 완벽한 것이 아니라 연결성을 믿는다면, 아무것도 놓치지 않도록 지금 가입을 클릭하세요.</span> <span class="tsentence" data-sentence="282">다음번에 보자</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="811.740" data-end="819.390" id="sentence-283">Hi, I&#x27;m Katie, your friend and jeweler at Shane Company.</span> <span class="sentence" data-start="819.390" data-end="826.350" id="sentence-284">As a Shane Company jewelry consultant and gift insider, here are my top three engagement ring trends for a magical holiday proposal.</span> <span class="sentence" data-start="826.350" data-end="833.630" id="sentence-285">Vintage-inspired styles with intricate details, bold rings with thicker gold bands, and unique diamond shapes like antique cushion.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="283">안녕하세요, 저는 케이티입니다. 네 친구이자 셰인 회사에서 주얼러입니다.</span> <span class="tsentence" data-sentence="284">셰인 회사의 보석 컨설턴트이자 선물 인사이더로서, 마법의 휴가 제안에 대한 저의 첫 번째 3가지 약혼 반지 트렌드입니다.</span> <span class="tsentence" data-sentence="285">복합적인 세부 사항과 함께 빈티지 영감을 받은 스타일, 더 두꺼운 황금 반지를 가진 과감한 반지, 그리고 고대 베개와 같은 독특한 다이아몬드 모양.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="833.630" data-end="838.110" id="sentence-286">We have so many beautiful ring styles and diamonds in stock to compare side by side.</span> <span class="sentence" data-start="838.110" data-end="841.870" id="sentence-287">Plus, we&#x27;ll protect your ring with our all-inclusive free lifetime warranty.</span> <span class="sentence" data-start="841.870" data-end="844.270" id="sentence-288">Visit us in store or at shaneco.com.</span> <span class="sentence" data-start="844.270" data-end="846.190" id="sentence-289">Shane Company, your friend and jeweler.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="286">우리는 많은 아름다운 반지 스타일과 다이아몬드를 보유하고 있습니다.</span> <span class="tsentence" data-sentence="287">게다가, 우리는 모든 것을 포함하는 무료 평생 보증으로 당신의 반지를 보호할 것입니다.</span> <span class="tsentence" data-sentence="288">가게에서 또는 shaneco.com에서 방문하십시오.</span> <span class="tsentence" data-sentence="289">셰인 회사, 당신의 친구이자 보석사.</span></div></div>
+        </div>
+
+        <div class="footer">
+            本集英文原文出自 <a href="https://www.allearsenglish.com/fluencyscore" target="_blank" rel="noopener">allearsenglish.com</a>（2026-12-23），各语种译文由机器生成，仅供学习参考。
+        </div>
+    </div>
+
+    <div class="lang-fab" id="langFab"><div class="lang-fab-menu" id="langFabMenu"><button class="lang-fab-item active" data-lang="ko" data-flag="🇰🇷"><span class="f">🇰🇷</span><span class="n">한국어</span></button></div><button class="lang-fab-btn" id="langFabBtn" aria-label="切换语言">🇰🇷</button></div>
+
+    <script>
+        const audio = document.getElementById('audio');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const speedSelect = document.getElementById('speedSelect');
+        const progressEl = document.getElementById('progress');
+        const sentences = document.querySelectorAll('.sentence');
+
+        let currentLang = 'ko';
+        let activeSentenceIndex = -1;
+        let activeParagraph = null;  // 当前亮起的段落，只在段落切换时才滚动页面
+
+        // 格式化时间
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // 更新进度显示
+        function updateProgress() {
+            progressEl.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration || 0)}`;
+        }
+
+        // 预缓存句子时间轴
+        const sentenceTimes = Array.from(sentences, s => ({
+            start: parseFloat(s.dataset.start),
+            end: parseFloat(s.dataset.end),
+        }));
+
+        // 句间空隙超过这个秒数视为广告/无文本片段（实测一集里最长有 30 多秒）
+        const LONG_GAP = 8;
+        let gapMode = false;
+
+        // 高亮当前句子：一旦某句开始就保持高亮，直到下一句开始（不因停顿/时间空隙闪失）
+        function highlightSentence(time) {
+            let newIndex = -1;
+            for (let i = 0; i < sentenceTimes.length; i++) {
+                if (time >= sentenceTimes[i].start) {
+                    newIndex = i;
+                } else {
+                    break;
+                }
+            }
+
+            // 驻留策略只适用于短停顿；长空隙里继续亮着旧句会让读者以为进度坏了，
+            // 此时改亮「下一句所在段落」并标出提示条。必须当前句已读完（再给 1.5s
+            // 余量，句子 end 是按字数估算的）且下一句还远着，才算空隙；否则一句长句
+            // 会被当成空隙，读到哪里就提前报错。
+            const cur = newIndex >= 0 ? sentenceTimes[newIndex] : null;
+            const nxt = newIndex + 1 < sentenceTimes.length ? sentenceTimes[newIndex + 1] : null;
+            const inGap = !!(nxt && (!cur || time > cur.end + 1.5) && nxt.start - time > LONG_GAP);
+
+            // 当前句未变化且空隙状态也没变则什么都不做，保证高亮稳定不闪烁
+            if (newIndex === activeSentenceIndex && inGap === gapMode) return;
+
+            activeSentenceIndex = newIndex;
+            gapMode = inGap;
+
+            sentences.forEach((sent, index) => {
+                sent.classList.toggle('active', index === newIndex && !inGap);
+                sent.classList.toggle('played', index < newIndex || (inGap && index === newIndex));
+            });
+
+            // 译文里正在读的那句同步高亮（与英文句同一 data-sentence）
+            document.querySelectorAll('.tsentence').forEach(t => {
+                const idx = parseInt(t.dataset.sentence, 10);
+                t.classList.toggle('active', idx === newIndex && !inGap);
+                t.classList.toggle('played', idx < newIndex || (inGap && idx === newIndex));
+            });
+
+            // 当前句所在段落整体亮起来（不用 :has()，兼容旧内核）
+            document.querySelectorAll('.paragraph').forEach(p => {
+                p.classList.remove('active');
+                p.classList.remove('gap-next');
+            });
+
+            // 空隙里提前看「要继续的那一句」，正常播放时看当前句
+            const focusIndex = inGap ? newIndex + 1 : newIndex;
+            if (focusIndex !== -1 && sentences[focusIndex]) {
+                const focusSent = sentences[focusIndex];
+                const para = focusSent.closest('.paragraph');
+                if (para) {
+                    if (inGap) para.classList.add('gap-next');
+                    else para.classList.add('active');
+
+                    // 仅在段落切换时滚动，段内句子切换不动页面偏移，避免闪烁
+                    if (para !== activeParagraph) {
+                        focusSent.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        activeParagraph = para;
+                    }
+                }
+            } else {
+                activeParagraph = null;
+            }
+
+            // 翻译不再逐句切换显示，整段可见性由语言标签控制
+        }
+
+        // 播放/暂停
+        playPauseBtn.addEventListener('click', () => {
+            if (audio.paused) {
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            } else {
+                audio.pause();
+                playPauseBtn.textContent = 'Play';
+            }
+        });
+
+        // 速度控制
+        speedSelect.addEventListener('change', () => {
+            audio.playbackRate = parseFloat(speedSelect.value);
+        });
+
+        // 音频时间更新
+        audio.addEventListener('timeupdate', () => {
+            updateProgress();
+            highlightSentence(audio.currentTime);
+        });
+
+        // 音频结束：保留最后一句的高亮，不清除
+        audio.addEventListener('ended', () => {
+            playPauseBtn.textContent = 'Play';
+        });
+
+        // 点击句子跳转
+        sentences.forEach((sent, index) => {
+            sent.addEventListener('click', () => {
+                const start = parseFloat(sent.dataset.start);
+                audio.currentTime = start;
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            });
+        });
+
+        // 语言悬浮按钮：点开列出全部语种，选中后收起；按钮可拖动，fixed 不随页面滚动
+        const langFab = document.getElementById('langFab');
+        if (langFab) {
+            const fabBtn = document.getElementById('langFabBtn');
+            const fabMenu = document.getElementById('langFabMenu');
+            const fabItems = Array.from(fabMenu.querySelectorAll('.lang-fab-item'));
+            const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+            // 初始定位到右下角
+            const pad = 16;
+            langFab.style.left = (window.innerWidth - fabBtn.offsetWidth - pad) + 'px';
+            langFab.style.top = (window.innerHeight - fabBtn.offsetHeight - pad) + 'px';
+
+            const openMenu = (open) => {
+                langFab.classList.toggle('open', open);
+                if (!open) return;
+                // 按四周可用空间决定菜单朝哪边展开，避免被屏幕边缘裁掉
+                const r = langFab.getBoundingClientRect();
+                const above = r.top > 280;
+                fabMenu.style.bottom = above ? '62px' : 'auto';
+                fabMenu.style.top = above ? 'auto' : (fabBtn.offsetHeight + 10) + 'px';
+                const leftAlign = (window.innerWidth - r.right) < 170;
+                fabMenu.style.right = leftAlign ? 'auto' : '0';
+                fabMenu.style.left = leftAlign ? '0' : 'auto';
+            };
+
+            const setLang = (lang, flag) => {
+                currentLang = lang;
+                fabItems.forEach(i => i.classList.toggle('active', i.dataset.lang === lang));
+                fabBtn.textContent = flag;
+                updateLanguageVisibility();
+            };
+
+            fabItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    setLang(item.dataset.lang, item.dataset.flag);
+                    openMenu(false);
+                });
+            });
+
+            // 拖动 vs 点击：用位移阈值区分，超过 5px 视为拖动，否则当点击展开/收起
+            let drag = null;
+            fabBtn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                const r = langFab.getBoundingClientRect();
+                drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false };
+                fabBtn.setPointerCapture(e.pointerId);
+            });
+            fabBtn.addEventListener('pointermove', (e) => {
+                if (!drag) return;
+                const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+                if (!drag.moved && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) drag.moved = true;
+                if (drag.moved) {
+                    const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                    langFab.style.left = clamp(drag.left + dx, 4, window.innerWidth - w - 4) + 'px';
+                    langFab.style.top = clamp(drag.top + dy, 4, window.innerHeight - h - 4) + 'px';
+                }
+            });
+            const endDrag = (e) => {
+                if (!drag) return;
+                const moved = drag.moved;
+                drag = null;
+                try { fabBtn.releasePointerCapture(e.pointerId); } catch (err) {}
+                if (!moved) openMenu(!langFab.classList.contains('open'));
+            };
+            fabBtn.addEventListener('pointerup', endDrag);
+            fabBtn.addEventListener('pointercancel', () => { drag = null; });
+
+            // 点菜单外任意处收起
+            document.addEventListener('click', (e) => {
+                if (!langFab.contains(e.target)) openMenu(false);
+            });
+            // 视口变化时把按钮拉回可视范围，避免拖到窗口外后找不回
+            window.addEventListener('resize', () => {
+                const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                langFab.style.left = clamp(parseFloat(langFab.style.left) || 0, 4, window.innerWidth - w - 4) + 'px';
+                langFab.style.top = clamp(parseFloat(langFab.style.top) || 0, 4, window.innerHeight - h - 4) + 'px';
+            });
+        }
+
+        function updateLanguageVisibility() {
+            // 只显示当前选中语言的整段译文（段落级），英文原文始终可见
+            document.querySelectorAll('.translation').forEach(trans => {
+                const lang = trans.classList[1]; // 第二个 class 是语言码
+                trans.classList.toggle('visible', currentLang !== 'en' && lang === currentLang);
+            });
+        }
+
+        // 初始化
+        updateLanguageVisibility();
+        audio.addEventListener('loadedmetadata', updateProgress);
+    </script>
+    <style id="audio-multi-source-style">
+    .audio-status {
+        display: none;
+        margin-top: 8px;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #8a8f99;
+        word-break: break-all;
+    }
+
+    .audio-status.show {
+        display: block;
+    }
+
+    .audio-status.error {
+        color: #c0392b;
+    }
+    </style>
+<script id="audio-multi-source">
+(function () {
+    // 候选按序尝试：raw 直连最快但逐次随机超时，Pages 稳但实测只有约 10KB/s，
+    // 对象存储接上后排在最前。三个源的失效方式不同，所以要逐个退，而不是只挂一条。
+    var CANDIDATES = ["https://raw.githubusercontent.com/yaojgielts/ielts-site/main/audio/2026-12-23-aee-2744-are-you-a-day-late-and-a-dollar-short.mp3", "https://yaojgielts.github.io/ielts-site/audio/2026-12-23-aee-2744-are-you-a-day-late-and-a-dollar-short.mp3"];
+    var audio = document.getElementById('audio');
+    if (!audio) return;
+
+    var box = document.getElementById('audioStatus');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'audioStatus';
+        box.setAttribute('role', 'status');
+        (audio.parentNode || document.body).appendChild(box);
+    }
+
+    // 只做头部与首帧的按需取数：整集 64kbps 约 8.5MB，开页就全量预拉会把
+    // 下行流量白烧在没点播放的人身上。
+    audio.preload = 'metadata';
+
+    // 挂死的连接既不触发 error 也不触发 end，只能靠计时判定。首字节给 25s：实测 raw
+    // 成功返回时最慢到过 23.6s，设 12s 会把本来能通的源主动判死（第一版就是这么写的）。
+    // 之后每收到一次 progress 就续期，所以慢但还在收字的源不会被掐。
+    var LOAD_TIMEOUT = 25000;
+    var idx = -1;
+    var timer = null;
+    var resumeAt = 0;
+    var wasPlaying = false;
+
+    function hostOf(u) {
+        try { return new URL(u).hostname; } catch (e) { return u; }
+    }
+
+    function setStatus(text, isError) {
+        box.textContent = text || '';
+        box.className = 'audio-status' + (text ? ' show' : '') + (isError ? ' error' : '');
+    }
+
+    function stopWatchdog() {
+        if (timer) { clearTimeout(timer); timer = null; }
+    }
+
+    function armWatchdog() {
+        stopWatchdog();
+        timer = setTimeout(advance, LOAD_TIMEOUT);
+    }
+
+    function uniqueHosts(list) {
+        var seen = [];
+        list.forEach(function (u) {
+            var h = hostOf(u);
+            if (seen.indexOf(h) < 0) seen.push(h);
+        });
+        return seen;
+    }
+
+    function use(i) {
+        idx = i;
+        audio.src = CANDIDATES[i];
+        audio.load();
+        armWatchdog();
+        setStatus(
+            i === 0
+                ? '正在加载：' + hostOf(CANDIDATES[i])
+                : '第 ' + (i + 1) + '/' + CANDIDATES.length + ' 个源重试：' + hostOf(CANDIDATES[i]),
+            false
+        );
+    }
+
+    function advance() {
+        // 已经拿到元数据说明这份源是活的，之后的卡顿属于正常缓冲，不要再换源
+        if (audio.readyState >= 1) { stopWatchdog(); return; }
+        var next = idx + 1;
+        if (next >= CANDIDATES.length) {
+            stopWatchdog();
+            setStatus(
+                '音频取不到：' + uniqueHosts(CANDIDATES).join('、') + ' 都没有响应，稍后重试或刷新页面。',
+                true
+            );
+            return;
+        }
+        // 换源要保住进度和播放意图，否则听到一半遇到超时的学生会被弹回 0:00
+        resumeAt = audio.currentTime || 0;
+        wasPlaying = !audio.paused;
+        use(next);
+    }
+
+    audio.addEventListener('loadedmetadata', function () {
+        stopWatchdog();
+        setStatus('', false);
+        if (wasPlaying && resumeAt > 0 && isFinite(audio.duration) && resumeAt < audio.duration) {
+            audio.currentTime = resumeAt;
+            audio.play().catch(function () { /* 浏览器可能拒绝自动续播，忽略 */ });
+        }
+        resumeAt = 0;
+        wasPlaying = false;
+    });
+
+    // 硬错误（404/403/连接被重置）走这条，和超时共用同一个退避序列
+    audio.addEventListener('error', advance);
+
+    audio.addEventListener('progress', function () {
+        if (idx >= 0 && audio.readyState === 0) armWatchdog();
+    });
+
+    if (!CANDIDATES.length) {
+        setStatus('本集没有可用的音频地址。', true);
+    } else {
+        use(0);
+    }
+})();
+</script>
+</body>
+</html>
