@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IELTS Energy 1654: Should Your IELTS Speaking Answers Be Gripping?</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            /* 不能用 overflow: hidden，否则 .lang-tabs 的 sticky 失效（会被当成滚动容器） */
+            overflow: visible;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .header .meta {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .audio-player {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #eee;
+        }
+
+        audio {
+            width: 100%;
+        }
+
+        .lang-fab {
+            position: fixed;
+            z-index: 100;
+            /* left/top 由脚本初始化到右下角，拖动时实时更新；fixed 故不随页面滚动 */
+        }
+
+        .lang-fab-btn {
+            width: 52px;
+            height: 52px;
+            border: none;
+            border-radius: 50%;
+            background: #667eea;
+            color: #fff;
+            font-size: 24px;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+            touch-action: none;  /* 交给指针事件处理拖动，避免触屏滚动时误拖 */
+            user-select: none;
+        }
+
+        .lang-fab-menu {
+            position: absolute;
+            bottom: 62px;
+            right: 0;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+            padding: 6px;
+            min-width: 150px;
+            display: none;
+        }
+
+        .lang-fab.open .lang-fab-menu {
+            display: block;
+        }
+
+        .lang-fab-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 9px 10px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+            color: #333;
+            text-align: left;
+        }
+
+        .lang-fab-item:hover {
+            background: #f0f0f0;
+        }
+
+        .lang-fab-item.active {
+            background: #667eea;
+            color: #fff;
+        }
+
+        .lang-fab-item .f {
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .paragraph {
+            margin-bottom: 25px;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .paragraph.active {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+            box-shadow: 0 2px 8px rgba(255, 193, 7, 0.2);
+        }
+
+        /* 广告/无文本片段：音频在播但文本里没有对应句子，亮出「即将继续」的那一段，
+           免得高亮停在旧句上看着像卡死 */
+        .paragraph.gap-next {
+            background: #eef2ff;
+            border-left-color: #94a3b8;
+        }
+
+        .paragraph.gap-next::before {
+            content: "广告或无文本片段 · 下面即将继续";
+            display: inline-block;
+            font-size: 12px;
+            color: #64748b;
+            background: #e2e8f0;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-bottom: 8px;
+        }
+
+        .original {
+            font-size: 18px;
+            font-weight: 500;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .sentence {
+            cursor: pointer;
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .sentence.played {
+            opacity: 0.55;
+        }
+
+        .sentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .translation {
+            font-size: 16px;
+            color: #444;
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            line-height: 1.85;
+            display: none;
+        }
+
+        .translation.visible {
+            display: block;
+        }
+
+        .lang-label {
+            display: inline-block;
+            font-size: 12px;
+            color: #888;
+            background: #eceff1;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        .tsentence {
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .tsentence.played {
+            opacity: 0.6;
+        }
+
+        .tsentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .controls {
+            padding: 15px 30px;
+            background: #f8f9fa;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5a6fd6;
+        }
+
+        .btn-secondary {
+            background: #e9ecef;
+            color: #495057;
+        }
+
+        .btn-secondary:hover {
+            background: #dee2e6;
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .speed-control select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .progress {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .footer {
+            padding: 20px 30px 28px;
+            border-top: 1px solid #eee;
+            color: #888;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .footer a {
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 8px;
+            }
+
+            .header, .controls {
+                padding: 12px;
+            }
+
+            /* 窄屏把内容区/段落/译文的左右内边距压到最小，让中英对照尽量一屏放下 */
+            .content {
+                padding: 12px 6px;
+            }
+
+            .paragraph {
+                padding: 10px 6px;
+            }
+
+            .translation {
+                padding: 8px 8px;
+            }
+
+            .original {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>IELTS Energy 1654: Should Your IELTS Speaking Answers Be Gripping?</h1>
+            <div class="meta">
+                <span>Source: IELTS Energy</span> |
+                <span>Date: 2026-12-25</span>
+                 | <a href="https://www.allearsenglish.com/myscore" style="color: white;">Original Link</a>
+            </div>
+        </div>
+
+        <div class="audio-player">
+            <!-- 候选地址由脚本逐个赋给 audio.src，不在这里挂多条 <source>：
+                 native source 回退只在「取回硬错误」时前进，而我们实测的失败是连接挂死
+                 （raw 那边 1.8s 到 25s 超时都有可能），浏览器既不报错也不换源，得由脚本
+                 计时判定后主动中断重连，同时才能把「哪个源失败了」显示出来。 -->
+            <audio id="audio" controls>
+                Your browser does not support the audio element.
+            </audio>
+            <div class="audio-status" id="audioStatus" role="status"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-primary" id="playPauseBtn">Play</button>
+            <div class="speed-control">
+                <label>Speed:</label>
+                <select id="speedSelect">
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1" selected>1x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="2">2x</option>
+                </select>
+            </div>
+            <div class="progress" id="progress">0:00 / 0:00</div>
+        </div>
+
+        <div class="content" id="content">
+            <div class="paragraph"><div class="original"><span class="sentence" data-start="0.220" data-end="3.820" id="sentence-0">This is an IELTS Energy Podcast episode 1654.</span> <span class="sentence" data-start="3.820" data-end="7.580" id="sentence-1">Should your IELTS speaking answers be gripping?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="0">이것은 IELTS 에너지 팟캐스트 1654 에피소드입니다.</span> <span class="tsentence" data-sentence="1">IELTS에 대한 답변이 매력적이어야 할까요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="10.020" data-end="25.780" id="sentence-2">Welcome to the IELTS Energy Podcast from All Ears English, downloaded more than 35 million times with examiner trained IELTS whiz Aubrey Carter and Michelle Kaplan, the New York radio girl.</span> <span class="sentence" data-start="25.780" data-end="34.791" id="sentence-3">If you are stuck with a low score, our insider method will help you get the score you need to unlock your dreams.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="2">모든 귀의 영어에서 IELTS 에너지 팟캐스트에 오신 것을 환영합니다. 시험관으로 훈련된 IELTS 스탠퍼드 오브리 카터와 뉴욕 라디오 소녀 미셸 카플란과 함께 3천5백만 번 다운로드되었습니다.</span> <span class="tsentence" data-sentence="3">낮은 점수를 받고 있다면, 우리의 내부자 방법은 꿈을 풀기 위해 필요한 점수를 얻는 데 도움이 될 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="34.791" data-end="43.085" id="sentence-4">Get your estimated band score now with our two-minute quiz at allearsenglish.com forward slash my score.</span> <span class="sentence" data-start="43.085" data-end="48.747" id="sentence-5">There is a good chance you&#x27;ll be asked about reading on IELTS speaking.</span> <span class="sentence" data-start="48.747" data-end="58.635" id="sentence-6">Today we&#x27;ll share five high scoring phrases along with band nine sample answers so you&#x27;re ready for this common IELTS topic.</span> <span class="sentence" data-start="58.635" data-end="63.499" id="sentence-7">Want to know the secret to making every holiday party better?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="4">알레어싱글닷컴에서 2분짜리 퀴즈를 통해 현재 밴드 점수를 얻으세요</span> <span class="tsentence" data-sentence="5">IELTS에 대해 읽는 것에 대해 물어볼 가능성이 높습니다.</span> <span class="tsentence" data-sentence="6">오늘 우리는 5개의 높은 점수를 얻은 문장을 9개의 샘플 답변과 함께 공유할 것입니다. 그래서 여러분은 이 일반적인 IELTS 주제에 준비될 수 있습니다.</span> <span class="tsentence" data-sentence="7">모든 크리스마스 파티를 더 좋게 만드는 비밀을 알고 싶으세요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="63.499" data-end="75.860" id="sentence-8">Bring delicious ice-cold Coca-Cola to the table because while everyone celebrates the season a little differently, there&#x27;s one thing everyone can agree on.</span> <span class="sentence" data-start="75.860" data-end="84.053" id="sentence-9">Coca-Cola is the ultimate crowd pleaser, bringing delicious refreshing taste to every meal and extra joy to every holiday gathering.</span> <span class="sentence" data-start="84.053" data-end="85.667" id="sentence-10">Bring the joy this season.</span> <span class="sentence" data-start="85.667" data-end="86.660" id="sentence-11">Enjoy Coca-Cola.</span> <span class="sentence" data-start="86.660" data-end="87.601" id="sentence-12">Hello, Michelle.</span> <span class="sentence" data-start="87.601" data-end="88.306" id="sentence-13">How are you?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="8">맛있는 차가운 코카콜라를 테이블로 가져오세요. 왜냐하면 모든 사람들이 계절을 조금 다르게 축하하는 동안, 모두가 동의할 수 있는 한 가지가 있습니다.</span> <span class="tsentence" data-sentence="9">코카콜라는 대중들을 즐겁게 하는 최고의 음식입니다. 모든 식사에는 맛있는 신선한 맛을 보이며, 모든 축제 모임에는 추가적인 즐거움을 가져다 줍니다.</span> <span class="tsentence" data-sentence="10">이번 시즌에 즐거움을 가져오세요.</span> <span class="tsentence" data-sentence="11">코카콜라를 즐기세요.</span> <span class="tsentence" data-sentence="12">안녕하세요, 미셸</span> <span class="tsentence" data-sentence="13">안녕하세요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="88.306" data-end="88.953" id="sentence-14">Hi, Aubrey.</span> <span class="sentence" data-start="88.953" data-end="89.482" id="sentence-15">I&#x27;m good.</span> <span class="sentence" data-start="89.482" data-end="91.540" id="sentence-16">I&#x27;m happy to record with you today.</span> <span class="sentence" data-start="91.540" data-end="92.519" id="sentence-17">How are you?</span> <span class="sentence" data-start="92.519" data-end="95.456" id="sentence-18">So happy to have you on the podcast.</span> <span class="sentence" data-start="95.456" data-end="99.453" id="sentence-19">Question for you, what is the last book you read?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="14">안녕하세요, 오브리</span> <span class="tsentence" data-sentence="15">난 괜찮아</span> <span class="tsentence" data-sentence="16">오늘 여러분들과 함께 녹음할 수 있어서 행복합니다.</span> <span class="tsentence" data-sentence="17">안녕하세요?</span> <span class="tsentence" data-sentence="18">포드캐스트에 있어서 너무 행복해.</span> <span class="tsentence" data-sentence="19">질문: 마지막으로 읽은 책은 무엇입니까?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="99.453" data-end="116.912" id="sentence-20">I don&#x27;t do audio but I was reading a lot and then I had the baby and then I&#x27;ve only read one book since having her and I can&#x27;t remember which one it is but recent ones I read, what is it called, The Wedding People?</span> <span class="sentence" data-start="116.912" data-end="120.175" id="sentence-21">Oh, I feel like I&#x27;ve heard of that book.</span> <span class="sentence" data-start="120.175" data-end="122.785" id="sentence-22">Yeah, I&#x27;m in The Wedding People.</span> <span class="sentence" data-start="122.785" data-end="123.764" id="sentence-23">I read that.</span> <span class="sentence" data-start="123.764" data-end="125.885" id="sentence-24">I was reading a whole lot.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="20">저는 오디오를 하지 않지만 책을 많이 읽었고, 아이를 낳은 후 한 권만 읽었는데, 어느 책인지 기억이 나지 않습니다. 하지만 최근에 읽은 책들은 &#x27;결혼의 사람들&#x27;입니다.</span> <span class="tsentence" data-sentence="21">그 책을 들어본 것 같네요.</span> <span class="tsentence" data-sentence="22">예, 난 결혼식 사람들 중이야</span> <span class="tsentence" data-sentence="23">읽은거예요</span> <span class="tsentence" data-sentence="24">많은 책을 읽었어요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="125.885" data-end="140.570" id="sentence-25">I&#x27;m starting to read there&#x27;s a book called The Road to Tender Hearts and that&#x27;s what I was reading and then I had her and I actually really like it but I can&#x27;t find, I can&#x27;t do it.</span> <span class="sentence" data-start="140.570" data-end="141.813" id="sentence-26">I can&#x27;t read right now.</span> <span class="sentence" data-start="141.813" data-end="143.867" id="sentence-27">It&#x27;s so hard when you have new babies.</span> <span class="sentence" data-start="143.867" data-end="144.731" id="sentence-28">I remember that.</span> <span class="sentence" data-start="144.731" data-end="147.434" id="sentence-29">I didn&#x27;t read a lot when I had really little ones.</span> <span class="sentence" data-start="147.434" data-end="147.704" id="sentence-30">Yeah.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="25">저는 책을 읽기 시작했어요. &quot;타더 하트 로드&quot;라는 책도 있고, 제가 읽었던 책이었죠. 그 다음엔 그녀를 찾았습니다. 정말 마음에 들었어요.</span> <span class="tsentence" data-sentence="26">지금은 읽을 수 없어요.</span> <span class="tsentence" data-sentence="27">신생아를 낳으면 너무 힘들어요</span> <span class="tsentence" data-sentence="28">기억이 나네요</span> <span class="tsentence" data-sentence="29">제가 정말 어린 아이였을 때 많이 읽지 않았습니다.</span> <span class="tsentence" data-sentence="30">- 그래요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="147.704" data-end="167.106" id="sentence-31">I have started, we had a guest on From the Zero to Well Read podcast and I&#x27;ve been listening to that podcast and then so I&#x27;ll listen to their summary and their discussion about a book and then I will go and read the book or listen to the book and I&#x27;ve read quite a few that way, a lot of the classics and so I&#x27;m really enjoying getting back into the classics.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="31">저는 시작했어요. 우리는 &#x27;From the Zero to Well Read&#x27; 팟캐스트에서 손님을 보냈습니다. 그리고 저는 그 팟케스트를 듣고 있었습니다. 그래서 저는 그들의 서술과 책에 대한 토론을 듣게 되겠습니다. 그리고 나서 책을 읽고 책을 듣게 됩니다. 저는 꽤 많은 고전을 읽었습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="167.106" data-end="170.673" id="sentence-32">I&#x27;m currently reading Go Tell It on the Mountain by James Baldwin.</span> <span class="sentence" data-start="170.673" data-end="175.158" id="sentence-33">So yeah, some of these older books that I&#x27;m like how have I never read this before?</span> <span class="sentence" data-start="175.158" data-end="175.753" id="sentence-34">That&#x27;s fun.</span> <span class="sentence" data-start="175.753" data-end="177.050" id="sentence-35">Right, I should do that.</span> <span class="sentence" data-start="177.050" data-end="177.386" id="sentence-36">Yeah.</span> <span class="sentence" data-start="177.386" data-end="179.534" id="sentence-37">Anyway, but this is interesting.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="32">저는 현재 제임스 볼드윈의 &#x27;그 산에 가서 말하라&#x27;를 읽고 있습니다.</span> <span class="tsentence" data-sentence="33">그래서 예, 제가 좋아하는 오래된 책들 중 몇개는 어떻게 전 이 책을 읽지 않았을까요?</span> <span class="tsentence" data-sentence="34">재미있어요</span> <span class="tsentence" data-sentence="35">그래, 그렇게 해야겠어.</span> <span class="tsentence" data-sentence="36">- 그래요</span> <span class="tsentence" data-sentence="37">어쨌든, 이건 흥미롭습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="179.534" data-end="183.429" id="sentence-38">For IELTS speaking, you may be asked about reading, right?</span> <span class="sentence" data-start="183.429" data-end="186.181" id="sentence-39">You could be asked, do you enjoy reading?</span> <span class="sentence" data-start="186.181" data-end="188.330" id="sentence-40">What kinds of books do you like?</span> <span class="sentence" data-start="188.330" data-end="190.036" id="sentence-41">Do you have a favorite author?</span> <span class="sentence" data-start="190.036" data-end="192.595" id="sentence-42">Is reading a popular pastime in your country?</span> <span class="sentence" data-start="192.595" data-end="195.040" id="sentence-43">That would be a part three question, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="38">IELTS에 대해 이야기하기 위해, 당신은 읽기에 대해 물어볼 수 있습니다, 그렇지?</span> <span class="tsentence" data-sentence="39">여러분이 읽기를 좋아하는지 물어볼 수도 있습니다.</span> <span class="tsentence" data-sentence="40">당신은 어떤 종류의 책을 좋아합니까?</span> <span class="tsentence" data-sentence="41">좋아하는 작가가 있나요?</span> <span class="tsentence" data-sentence="42">독서 는 당신 나라 에서 인기 있는 취미 일 인가?</span> <span class="tsentence" data-sentence="43">그건 제3부문이죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="195.040" data-end="197.770" id="sentence-44">Reading comes up all the time on the IELTS exam.</span> <span class="sentence" data-start="197.770" data-end="199.996" id="sentence-45">You need to be ready for these questions.</span> <span class="sentence" data-start="199.996" data-end="201.245" id="sentence-46">Yeah, exactly, exactly.</span> <span class="sentence" data-start="201.245" data-end="206.730" id="sentence-47">So yeah, well, I&#x27;m excited about this one because I do love reading even though I don&#x27;t do it enough.</span> <span class="sentence" data-start="206.730" data-end="210.170" id="sentence-48">You might not have time right now but if you could, you would, right?</span> <span class="sentence" data-start="210.170" data-end="210.595" id="sentence-49">Exactly.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="44">IELTS 시험에서 독서는 항상 등장합니다.</span> <span class="tsentence" data-sentence="45">이런 질문에 대비해야 합니다.</span> <span class="tsentence" data-sentence="46">그래, 정확히요.</span> <span class="tsentence" data-sentence="47">그래서, 네, 저는 이 작품에 대해 흥분하고 있습니다. 왜냐하면 제가 충분히 읽지 못해도 읽는 것을 좋아하기 때문입니다.</span> <span class="tsentence" data-sentence="48">지금은 시간이 없을 수도 있지만, 할 수 있다면 할 수 있겠죠?</span> <span class="tsentence" data-sentence="49">- 맞아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="210.595" data-end="218.570" id="sentence-50">So guys, make sure though that you hit the follow button wherever you are listening to the IELTS Energy Podcast so you never miss any of our episodes.</span> <span class="sentence" data-start="218.570" data-end="219.181" id="sentence-51">Absolutely.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="50">그래서 여러분, IELTS 에너지 팟캐스트를 듣고 있는 곳이라면 Follow 버튼을 누르시면 절대 우리의 에피소드를 놓치지 마세요.</span> <span class="tsentence" data-sentence="51">- 아녜요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="219.181" data-end="236.300" id="sentence-52">We are going to share some high scoring vocabulary today when you&#x27;re talking about reading and then you&#x27;ll also hear some sample answers where we&#x27;ll answer some IELTS questions to give you some band nine options and then practice answering these yourself so that you&#x27;re ready for these questions on test day.</span> <span class="sentence" data-start="236.300" data-end="237.092" id="sentence-53">Excellent.</span> <span class="sentence" data-start="237.092" data-end="237.884" id="sentence-54">All right.</span> <span class="sentence" data-start="237.884" data-end="240.261" id="sentence-55">So the first one, I love this.</span> <span class="sentence" data-start="240.261" data-end="241.766" id="sentence-56">I&#x27;m an avid reader.</span> <span class="sentence" data-start="241.766" data-end="243.350" id="sentence-57">What does this mean?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="52">오늘 우리는 당신이 읽기에 대해 이야기 할 때 높은 점수를 가진 어휘를 공유할 것입니다. 그리고 당신은 또한 몇 가지 예제 답변을 듣게 될 것입니다. 여기서 우리는 IELTS의 몇 가지 질문에 답하여 9개의 밴드 옵션을 제공합니다.</span> <span class="tsentence" data-sentence="53">- 훌륭해요</span> <span class="tsentence" data-sentence="54">- 알았어</span> <span class="tsentence" data-sentence="55">그래서 첫 번째, 저는 이것을 좋아합니다.</span> <span class="tsentence" data-sentence="56">저는 독자입니다.</span> <span class="tsentence" data-sentence="57">이게 무슨 뜻이야?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="243.350" data-end="245.602" id="sentence-58">Yeah, it means you enjoy reading a lot.</span> <span class="sentence" data-start="245.602" data-end="246.758" id="sentence-59">You do it regularly.</span> <span class="sentence" data-start="246.758" data-end="249.588" id="sentence-60">So avid is an adjective that&#x27;s very high scoring.</span> <span class="sentence" data-start="249.588" data-end="252.706" id="sentence-61">This is band nine because that&#x27;s not extremely common.</span> <span class="sentence" data-start="252.706" data-end="260.446" id="sentence-62">People, anyone who&#x27;s super passionate about something could call themselves avid, an avid hunter, an avid cook, an avid reader, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="58">네, 당신이 책을 읽는 것을 좋아한다는 뜻이죠.</span> <span class="tsentence" data-sentence="59">당신은 그것을 정기적으로합니다.</span> <span class="tsentence" data-sentence="60">그래서 애비드는 매우 높은 점수를 받는 자명입니다.</span> <span class="tsentence" data-sentence="61">이것은 밴드 9입니다. 왜냐하면 이것은 매우 흔하지 않기 때문입니다.</span> <span class="tsentence" data-sentence="62">사람들이, 어떤 일에 열정을 가지고 있는 사람은 스스로를 열정적인 사냥꾼, 열정적인 요리사, 독자라고 부를 수 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="260.446" data-end="267.030" id="sentence-63">So if you&#x27;re talking about reading and describe yourself as an avid reader, bam, that&#x27;s really high scoring vocab.</span> <span class="sentence" data-start="268.230" data-end="270.378" id="sentence-64">So for example, I&#x27;m an avid reader.</span> <span class="sentence" data-start="270.378" data-end="272.710" id="sentence-65">I always crack open a book before bed.</span> <span class="sentence" data-start="273.830" data-end="278.790" id="sentence-66">Or although I&#x27;m quite busy, I&#x27;ve always been an avid reader because it helps me relax.</span> <span class="sentence" data-start="279.670" data-end="283.110" id="sentence-67">I try to read at least a few minutes before bed to relax and fall asleep.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="63">만약 여러분이 독서라는 것에 대해 이야기한다면, 그리고 자신을 열정적인 독자로 묘사한다면, , 그건 정말 높은 점수를 받는 어휘입니다.</span> <span class="tsentence" data-sentence="64">예를 들어, 저는 열정적인 독자입니다.</span> <span class="tsentence" data-sentence="65">잠자리에 들기 전에 항상 책을 열어봅니다.</span> <span class="tsentence" data-sentence="66">아니면 제가 꽤나 바쁘지만 항상 독자적인 사람이었습니다. 왜냐하면 그것은 저를 편안하게 해주는 것이기 때문입니다.</span> <span class="tsentence" data-sentence="67">침대에 들기 전에 적어도 몇 분 정도 읽으려 하고 휴식을 취하고 잠들도록 노력합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="286.680" data-end="288.360" id="sentence-68">Now I&#x27;m inspired to read again.</span> <span class="sentence" data-start="288.360" data-end="289.053" id="sentence-69">Oh, I love that.</span> <span class="sentence" data-start="289.053" data-end="290.093" id="sentence-70">We&#x27;ve inspired Michelle.</span> <span class="sentence" data-start="290.093" data-end="291.480" id="sentence-71">She&#x27;s back on the reading train.</span> <span class="sentence" data-start="291.880" data-end="292.190" id="sentence-72">Yay.</span> <span class="sentence" data-start="292.190" data-end="295.827" id="sentence-73">Okay, now the second one is it helps me unwind.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="68">이제 다시 읽으려는 영감을 얻었습니다.</span> <span class="tsentence" data-sentence="69">오, 사랑해요.</span> <span class="tsentence" data-sentence="70">우리는 미셸에게 영감을 주었습니다.</span> <span class="tsentence" data-sentence="71">그녀는 다시 읽기 열차에 있습니다.</span> <span class="tsentence" data-sentence="72">맙소사.</span> <span class="tsentence" data-sentence="73">두 번째 건, 쉬는 데 도움이 된다는 겁니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="295.827" data-end="301.322" id="sentence-74">I love this when you say unwind because to me it paints such a picture.</span> <span class="sentence" data-start="301.322" data-end="303.489" id="sentence-75">I can feel myself unwinding.</span> <span class="sentence" data-start="303.489" data-end="308.520" id="sentence-76">So this means it helps you relax after a busy or a stressful day.</span> <span class="sentence" data-start="308.520" data-end="308.830" id="sentence-77">Yeah.</span> <span class="sentence" data-start="308.830" data-end="311.309" id="sentence-78">And this is actually idiomatic language.</span> <span class="sentence" data-start="311.309" data-end="313.975" id="sentence-79">We can&#x27;t literally unwind ourselves, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="74">휴식을 취하는 걸 좋아해요. 왜냐하면 제게는 이런 그림을 그릴 수 있기 때문입니다.</span> <span class="tsentence" data-sentence="75">내가 편안함을 느낄 수 있습니다.</span> <span class="tsentence" data-sentence="76">그래서 이것은 바쁜 하루나 스트레스가 많은 하루 후에 휴식을 취하는 데 도움이 된다는 뜻입니다.</span> <span class="tsentence" data-sentence="77">- 그래요</span> <span class="tsentence" data-sentence="78">그리고 이것은 실제로 어휘적인 언어입니다.</span> <span class="tsentence" data-sentence="79">우리는 말 그대로 휴식을 취할 수 없습니다, 맞죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="313.975" data-end="319.057" id="sentence-80">We use that for like chord or string or something that we would unravel or unwind.</span> <span class="sentence" data-start="319.057" data-end="324.760" id="sentence-81">But we use this as a metaphor, as an idiom to describe relaxing, trying to eliminate stress.</span> <span class="sentence" data-start="324.760" data-end="330.200" id="sentence-82">So yeah, you could say reading before bed helps me unwind and forget about the day&#x27;s worries.</span> <span class="sentence" data-start="331.610" data-end="336.250" id="sentence-83">Or I usually read for half an hour in the evening because it helps me unwind.</span> <span class="sentence" data-start="337.050" data-end="338.489" id="sentence-84">So yeah, that&#x27;s the best.</span> <span class="sentence" data-start="338.489" data-end="339.928" id="sentence-85">It really does feel good.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="80">우리는 그것을 아코드나 끈이나 우리가 풀거나 풀고 싶은 어떤 것 처럼 사용합니다.</span> <span class="tsentence" data-sentence="81">하지만 우리는 이것을 은유로 사용하죠. 긴장을 풀고 스트레스를 없애려고 하는 표현으로요.</span> <span class="tsentence" data-sentence="82">그래서 네, 잠자리에 들기 전에 읽는 것이 쉬고 하루의 고민을 잊는 데 도움이 된다고 말할 수 있습니다.</span> <span class="tsentence" data-sentence="83">또는 저는 보통 저녁에 반시간 동안 읽습니다. 왜냐하면 그것은 저를 편안하게 해주는 것이기 때문입니다.</span> <span class="tsentence" data-sentence="84">그래서 그래, 그게 최고야.</span> <span class="tsentence" data-sentence="85">정말 좋은 느낌이야</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="339.928" data-end="345.050" id="sentence-86">Recently I told you I&#x27;ve been making earrings and that&#x27;s what I&#x27;ve been doing at bedtime.</span> <span class="sentence" data-start="345.050" data-end="346.330" id="sentence-87">You do that to unwind?</span> <span class="sentence" data-start="346.890" data-end="347.387" id="sentence-88">Yeah.</span> <span class="sentence" data-start="347.387" data-end="350.170" id="sentence-89">I&#x27;m winding wires and stuff.</span> <span class="sentence" data-start="351.610" data-end="355.690" id="sentence-90">So you&#x27;re literally winding something in order to unwind metaphorically.</span> <span class="sentence" data-start="355.690" data-end="357.770" id="sentence-91">That sounds like a riddle.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="86">최근에 귀걸이를 만들고 잠자리에 들기 전에 그렇게 해왔다고 말했죠.</span> <span class="tsentence" data-sentence="87">휴식을 취하기 위해 그런 거야?</span> <span class="tsentence" data-sentence="88">- 그래요</span> <span class="tsentence" data-sentence="89">전선을 휘두르고 있어요.</span> <span class="tsentence" data-sentence="90">그래서 여러분은 은유적으로 풀어내기 위해 문자 그대로 무언가를 굴곡하고 있습니다.</span> <span class="tsentence" data-sentence="91">수수께끼처럼 들립니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="357.770" data-end="358.773" id="sentence-92">Yeah, that&#x27;s true.</span> <span class="sentence" data-start="358.773" data-end="360.109" id="sentence-93">You&#x27;re using both there.</span> <span class="sentence" data-start="360.109" data-end="369.634" id="sentence-94">Well, we have another idiom here, which is to lose yourself in a good book means to become so absorbed in what you&#x27;re reading that you forget about everything else, right?</span> <span class="sentence" data-start="369.634" data-end="372.642" id="sentence-95">So you might say, I love losing myself in a good book.</span> <span class="sentence" data-start="372.642" data-end="373.923" id="sentence-96">This is also idiomatic.</span> <span class="sentence" data-start="373.923" data-end="375.817" id="sentence-97">You can&#x27;t literally lose yourself.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="92">그래, 맞아요</span> <span class="tsentence" data-sentence="93">둘 다 사용하잖아</span> <span class="tsentence" data-sentence="94">여기서 또 다른 말이 있습니다. 좋은 책에서 자신을 잃는다는 것은 당신이 읽는 것에 너무 몰두해서 다른 모든 것을 잊는다는 것입니다.</span> <span class="tsentence" data-sentence="95">그래서 여러분은 이렇게 말할 수 있습니다. 좋은 책에서 자신을 잃는 것을 좋아합니다.</span> <span class="tsentence" data-sentence="96">이건 어휘적이기도 합니다.</span> <span class="tsentence" data-sentence="97">당신은 말 그대로 자신을 잃을 수 없습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="375.817" data-end="378.658" id="sentence-98">You&#x27;re always right where you left yourself, right?</span> <span class="sentence" data-start="378.658" data-end="381.610" id="sentence-99">But we use this idiom to mean you lose track of time.</span> <span class="sentence" data-start="382.810" data-end="388.170" id="sentence-100">Or if a story is particularly engaging, I can lose myself in a good book for hours.</span> <span class="sentence" data-start="388.810" data-end="389.685" id="sentence-101">This happens to me.</span> <span class="sentence" data-start="389.685" data-end="392.170" id="sentence-102">I&#x27;ll be reading at night and then suddenly it&#x27;s 2 a.m.</span> <span class="sentence" data-start="392.170" data-end="393.370" id="sentence-103">And I&#x27;m like, oh, goodness.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="98">넌 항상 네가 남긴 곳에 있어, 맞지?</span> <span class="tsentence" data-sentence="99">하지만 우리는 이 어휘를 사용해서 시간을 잃는다는 뜻입니다.</span> <span class="tsentence" data-sentence="100">아니면 이야기가 특히 매력적이라면, 저는 몇 시간 동안 좋은 책에 빠질 수도 있습니다.</span> <span class="tsentence" data-sentence="101">이런 일이 내게 일어난다.</span> <span class="tsentence" data-sentence="102">저는 밤에 책을 읽고 갑자기 새벽 2시입니다.</span> <span class="tsentence" data-sentence="103">그리고 저는 이런 생각이 들었어요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="394.970" data-end="399.130" id="sentence-104">Especially if it&#x27;s a page-turner, right?</span> <span class="sentence" data-start="399.130" data-end="399.377" id="sentence-105">Yes.</span> <span class="sentence" data-start="399.377" data-end="400.428" id="sentence-106">Yeah, absolutely.</span> <span class="sentence" data-start="400.428" data-end="401.355" id="sentence-107">A lot of books.</span> <span class="sentence" data-start="401.355" data-end="403.705" id="sentence-108">And this is our next one, page-turner.</span> <span class="sentence" data-start="403.705" data-end="407.846" id="sentence-109">So this is a book that&#x27;s so exciting that you want to keep reading.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="104">특히 페이지를 돌리는 사람이라면, 그렇죠?</span> <span class="tsentence" data-sentence="105">- 그래요</span> <span class="tsentence" data-sentence="106">그래, 확실히</span> <span class="tsentence" data-sentence="107">많은 책들.</span> <span class="tsentence" data-sentence="108">그리고 이것은 우리의 다음 페이지 회전입니다.</span> <span class="tsentence" data-sentence="109">그래서 이 책은 너무 흥미롭기 때문에 계속 읽기를 원합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="407.846" data-end="410.010" id="sentence-110">You want to know what happens next.</span> <span class="sentence" data-start="410.650" data-end="413.559" id="sentence-111">Similar to like cliffhangers in TV shows these days, right?</span> <span class="sentence" data-start="413.559" data-end="415.236" id="sentence-112">You finish one and you&#x27;re binging.</span> <span class="sentence" data-start="415.236" data-end="416.764" id="sentence-113">You want to start the next one.</span> <span class="sentence" data-start="416.764" data-end="418.490" id="sentence-114">Books can do the same thing for us.</span> <span class="sentence" data-start="419.690" data-end="420.652" id="sentence-115">Yeah, exactly.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="110">다음에 무슨 일이 일어날지 알고 싶어.</span> <span class="tsentence" data-sentence="111">요즘 TV 쇼의 클리핑거와 비슷해요?</span> <span class="tsentence" data-sentence="112">한 번만 마친다면 삐걱거린다.</span> <span class="tsentence" data-sentence="113">다음을 시작해</span> <span class="tsentence" data-sentence="114">책도 우리에게 똑같이 할 수 있습니다.</span> <span class="tsentence" data-sentence="115">그래, 정확히요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="420.652" data-end="426.492" id="sentence-116">So the last crime novel I read was a real page-turner, and I finished it in two days.</span> <span class="sentence" data-start="426.492" data-end="430.890" id="sentence-117">See, to me, if it&#x27;s not a page-turner, I&#x27;m not going to read it.</span> <span class="sentence" data-start="431.050" data-end="434.044" id="sentence-118">Like, I need something to keep me going.</span> <span class="sentence" data-start="434.044" data-end="439.210" id="sentence-119">It&#x27;s very hard for me to keep my attention if it&#x27;s not a page-turner.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="116">그래서 제가 마지막으로 읽은 범죄 소설은 진짜 페이지를 뒤집었고, 2일만에 완성했습니다.</span> <span class="tsentence" data-sentence="117">보시다시피, 제가 보기엔 페이지를 돌리는 것이 아니라면, 저는 읽지 않을 겁니다.</span> <span class="tsentence" data-sentence="118">날 계속 유지할 수 있는 무언가가 필요해</span> <span class="tsentence" data-sentence="119">제가 이 페이지를 바꾸지 않으면 주의를 기울이는 것은 매우 어렵습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="439.210" data-end="453.707" id="sentence-120">That&#x27;s the plate of new moms because I know for you and me, once upon a time, and you&#x27;ll get there again where you could become really engrossed in a novel that was like beautiful for the writing sake or like a slower burn.</span> <span class="sentence" data-start="453.707" data-end="455.852" id="sentence-121">This is a lot of fun idioms here.</span> <span class="sentence" data-start="455.852" data-end="462.743" id="sentence-122">But now where your attention is pulled every which way, if it&#x27;s not a page-turner, you can&#x27;t do it, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="120">그건 새로운 엄마들의 음반입니다. 왜냐하면, 한 번쯤은 우리 둘을 위해 알게 되었기 때문입니다. 그리고 여러분은 다시 그 곳에 도착할 것입니다.</span> <span class="tsentence" data-sentence="121">이건 재밌는 말이에요.</span> <span class="tsentence" data-sentence="122">하지만 이제 여러분의 관심은 어느 쪽으로든 끌려가고 있습니다. 페이지를 돌리는 것이 아니라면, 여러분은 그렇게 할 수 없습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="462.743" data-end="469.114" id="sentence-123">So for some examples, or I love books with unexpected twists because they tend to be page-turners.</span> <span class="sentence" data-start="469.114" data-end="471.780" id="sentence-124">This reminds me of Frieda McFadden books.</span> <span class="sentence" data-start="471.780" data-end="473.210" id="sentence-125">Have you heard of her?</span> <span class="sentence" data-start="475.210" data-end="477.930" id="sentence-126">Yeah, I read that, and I read what was the second one?</span> <span class="sentence" data-start="479.610" data-end="481.210" id="sentence-127">It was just like another housemaid.</span> <span class="sentence" data-start="481.210" data-end="482.369" id="sentence-128">Another housemaid.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="123">예를 들어, 저는 예상치 못한 변형을 가진 책을 좋아합니다. 왜냐하면 그것들은 페이지를 뒤집는 경향이 있기 때문입니다.</span> <span class="tsentence" data-sentence="124">이것은 프리다 맥패든의 책들을 떠올리게 해줍니다.</span> <span class="tsentence" data-sentence="125">그 여자에 대해 들어본 적 있어?</span> <span class="tsentence" data-sentence="126">네, 그걸 읽어봤는데 두번째는 뭐야?</span> <span class="tsentence" data-sentence="127">마치 다른 하녀처럼요.</span> <span class="tsentence" data-sentence="128">또 다른 하녀.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="482.369" data-end="484.430" id="sentence-129">Well, my mom is reading one now.</span> <span class="sentence" data-start="484.430" data-end="486.490" id="sentence-130">I think it&#x27;s called The Divorce.</span> <span class="sentence" data-start="486.490" data-end="487.086" id="sentence-131">Oh, yeah.</span> <span class="sentence" data-start="487.086" data-end="489.601" id="sentence-132">There&#x27;s like The Teacher, The Divorce.</span> <span class="sentence" data-start="489.601" data-end="492.580" id="sentence-133">I&#x27;ve read quite a few and I really like them.</span> <span class="sentence" data-start="492.580" data-end="498.260" id="sentence-134">I mean, it&#x27;s funny because she follows a – I was talking about this again with my mom.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="129">제 어머니는 지금 책을 읽고 있습니다.</span> <span class="tsentence" data-sentence="130">이혼이라고 부르는 것 같아요.</span> <span class="tsentence" data-sentence="131">오, 그래.</span> <span class="tsentence" data-sentence="132">&#x27;교수&#x27;와 &#x27; 이혼&#x27; 같은 것들이 있습니다.</span> <span class="tsentence" data-sentence="133">꽤 많이 읽었는데 정말 좋아해요</span> <span class="tsentence" data-sentence="134">웃긴 건 엄마랑 다시 얘기하는 거였거든요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="498.260" data-end="503.106" id="sentence-135">She follows a very particular format and you start to kind of just catch on, but it&#x27;s still fun.</span> <span class="sentence" data-start="503.106" data-end="504.621" id="sentence-136">It still keeps your attention.</span> <span class="sentence" data-start="504.621" data-end="507.700" id="sentence-137">I&#x27;ve only read those two and then I needed a break from them.</span> <span class="sentence" data-start="507.700" data-end="509.097" id="sentence-138">I still sometimes am surprised.</span> <span class="sentence" data-start="509.097" data-end="514.820" id="sentence-139">She comes up with great plot twists or I&#x27;m like, okay, I still didn&#x27;t see that coming even though I&#x27;ve read a few of her books.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="135">그녀는 매우 특별한 형식을 따르고 당신은 그냥 잡기 시작하지만 여전히 재미있다.</span> <span class="tsentence" data-sentence="136">여전히 주의를 끌고 있습니다.</span> <span class="tsentence" data-sentence="137">저 둘만 읽었는데 그 둘에서 휴식을 취해야 했습니다.</span> <span class="tsentence" data-sentence="138">저는 아직도 가끔 놀라곤 합니다.</span> <span class="tsentence" data-sentence="139">그녀는 훌륭한 줄거리를 만들거나, 저는 여전히 그녀의 몇 권의 책을 읽었음에도 불구하고 그런 것을 예상하지 못했다고 생각합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="515.780" data-end="520.420" id="sentence-140">See, I&#x27;ve only read two, so I think I need to – maybe it&#x27;s time for me to read a new one.</span> <span class="sentence" data-start="520.420" data-end="521.380" id="sentence-141">They are fun.</span> <span class="sentence" data-start="521.380" data-end="522.226" id="sentence-142">Yeah, they are.</span> <span class="sentence" data-start="522.226" data-end="528.262" id="sentence-143">I was just going to say the plot is always very gripping, which is our last band nine vocabulary word here.</span> <span class="sentence" data-start="528.262" data-end="530.970" id="sentence-144">It means it&#x27;s exciting, it holds your attention.</span> <span class="sentence" data-start="530.970" data-end="535.765" id="sentence-145">So you could say I prefer novels with a gripping storyline and believable characters.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="140">보시다시피, 저는 2개만 읽었습니다. 그래서 꼭 읽어야 할 것 같습니다. 어쩌면 새로운 책을 읽을 때가 됐을지도 모릅니다.</span> <span class="tsentence" data-sentence="141">재미있어요</span> <span class="tsentence" data-sentence="142">그래, 그럴 거야</span> <span class="tsentence" data-sentence="143">음모는 항상 매우 흥미진진하다고 말하고 싶었습니다. 이것은 마지막 단어가죠.</span> <span class="tsentence" data-sentence="144">흥미진진하고 주의를 끌고 있다는 뜻이죠.</span> <span class="tsentence" data-sentence="145">그래서 저는 흥미진진한 스토리와 믿을만한 캐릭터를 가진 소설을 선호한다고 말할 수 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="535.765" data-end="539.940" id="sentence-146">That means it really pulls you into the story just like it would grip you.</span> <span class="sentence" data-start="539.940" data-end="544.660" id="sentence-147">Or a gripping plot is what keeps me interested in a book until the very end.</span> <span class="sentence" data-start="544.660" data-end="544.900" id="sentence-148">Yes.</span> <span class="sentence" data-start="544.900" data-end="547.600" id="sentence-149">All of these, so many of these are idiomatic.</span> <span class="sentence" data-start="547.600" data-end="550.660" id="sentence-150">They&#x27;re all very high scoring and they&#x27;re flexible.</span> <span class="sentence" data-start="550.660" data-end="554.560" id="sentence-151">You&#x27;re not only going to use them to talk about books, of course.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="146">그건 마치 당신을 붙잡는 것처럼 이야기로 끌어들여주게 된다는 뜻이죠.</span> <span class="tsentence" data-sentence="147">또는 흥미진진한 줄거리가 책을 끝까지 흥미롭게 유지합니다.</span> <span class="tsentence" data-sentence="148">- 그래요</span> <span class="tsentence" data-sentence="149">이 모든 것들은, 많은 것들이 어휘적인 것입니다.</span> <span class="tsentence" data-sentence="150">그들은 모두 매우 높은 점수를 받고 유연합니다.</span> <span class="tsentence" data-sentence="151">물론 책에 대해서만 얘기할 수 있는 것이 아닙니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="554.560" data-end="558.820" id="sentence-152">These are applicable to any media, TV, movies you might be asked about.</span> <span class="sentence" data-start="558.820" data-end="561.311" id="sentence-153">Also hobbies, anything you&#x27;re interested in.</span> <span class="sentence" data-start="561.311" data-end="565.047" id="sentence-154">You&#x27;re talking about making earrings, things that help you unwind.</span> <span class="sentence" data-start="565.047" data-end="566.858" id="sentence-155">You could lose yourself in that.</span> <span class="sentence" data-start="566.858" data-end="568.500" id="sentence-156">You&#x27;re an avid jewelry maker.</span> <span class="sentence" data-start="569.060" data-end="575.740" id="sentence-157">Whatever you&#x27;re asked about that&#x27;s related to your interests and what you enjoy doing, this vocabulary will be really useful.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="152">이것은 어떤 미디어, TV, 영화에 대해서도 적용됩니다.</span> <span class="tsentence" data-sentence="153">취미도 있고, 관심 있는 모든 것들도요.</span> <span class="tsentence" data-sentence="154">귀걸이를 만들어서 쉬게 해줘요</span> <span class="tsentence" data-sentence="155">당신은 그 안에서 자신을 잃을 수 있습니다.</span> <span class="tsentence" data-sentence="156">당신은 열정적인 보석 제작자입니다.</span> <span class="tsentence" data-sentence="157">여러분의 관심사와 취미와 관련된 질문이라면, 이 어휘는 매우 유용합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="575.740" data-end="576.860" id="sentence-158">Yeah, definitely.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="158">그래, 확실히</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="578.920" data-end="581.400" id="sentence-159">Want to know the secret to making every holiday party better?</span> <span class="sentence" data-start="582.120" data-end="585.080" id="sentence-160">Bring delicious ice cold Coca-Cola to the table.</span> <span class="sentence" data-start="585.080" data-end="590.345" id="sentence-161">Because while everyone celebrates the season a little differently, there&#x27;s one thing everyone can agree on.</span> <span class="sentence" data-start="590.345" data-end="596.840" id="sentence-162">Coca-Cola is the ultimate crowd pleaser, bringing delicious refreshing taste to every meal and extra joy to every holiday gathering.</span> <span class="sentence" data-start="597.660" data-end="599.591" id="sentence-163">Bring the joy this season.</span> <span class="sentence" data-start="599.591" data-end="600.780" id="sentence-164">Enjoy Coca-Cola.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="159">모든 크리스마스 파티를 더 좋게 만드는 비밀을 알고 싶으세요?</span> <span class="tsentence" data-sentence="160">맛있는 얼음 차가운 코카콜라를 테이블로 가져오세요.</span> <span class="tsentence" data-sentence="161">왜냐하면 모든 사람들이 계절을 조금 다르게 축하하는 동안, 모두가 동의할 수 있는 한 가지가 있습니다.</span> <span class="tsentence" data-sentence="162">코카콜라는 대중들을 즐겁게 하는 최고의 음식입니다. 모든 식사에는 맛있는 신선한 맛을 보이며, 모든 축제 모임에는 추가적인 즐거움을 가져다 줍니다.</span> <span class="tsentence" data-sentence="163">이번 시즌에 즐거움을 가져오세요.</span> <span class="tsentence" data-sentence="164">코카콜라를 즐기세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="600.780" data-end="601.625" id="sentence-165">All right.</span> <span class="sentence" data-start="601.625" data-end="604.499" id="sentence-166">Let&#x27;s do some sample answers here.</span> <span class="sentence" data-start="604.499" data-end="608.386" id="sentence-167">Do you want to ask me the first one, Michelle?</span> <span class="sentence" data-start="608.386" data-end="608.809" id="sentence-168">Sure.</span> <span class="sentence" data-start="608.809" data-end="609.232" id="sentence-169">Okay.</span> <span class="sentence" data-start="609.232" data-end="611.260" id="sentence-170">So do you enjoy reading?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="165">- 알았어</span> <span class="tsentence" data-sentence="166">여기 몇 가지 표본 답변을 해 봅시다.</span> <span class="tsentence" data-sentence="167">먼저 물어볼게, 미셸?</span> <span class="tsentence" data-sentence="168">네, 그래.</span> <span class="tsentence" data-sentence="169">- 알았어</span> <span class="tsentence" data-sentence="170">읽기를 좋아하시나요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="612.250" data-end="613.010" id="sentence-171">Absolutely.</span> <span class="sentence" data-start="613.010" data-end="619.158" id="sentence-172">I am quite an avid reader, although I don&#x27;t always have as much time to read as I&#x27;d like.</span> <span class="sentence" data-start="619.158" data-end="623.371" id="sentence-173">I do find that reading helps me unwind at the end of the day.</span> <span class="sentence" data-start="623.371" data-end="630.279" id="sentence-174">And if I come across a really engaging story, I can completely lose myself in a good book for hours.</span> <span class="sentence" data-start="630.279" data-end="635.736" id="sentence-175">Right now, I&#x27;m actually rereading a short story called The Most Dangerous Game.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="171">- 아녜요</span> <span class="tsentence" data-sentence="172">저는 독자적인 사람이지만, 항상 제가 원하는 만큼 읽을 시간이 없습니다.</span> <span class="tsentence" data-sentence="173">저는 책을 읽는 것이 결국 휴식을 취하는 데 도움이 된다는 것을 알게 되었습니다.</span> <span class="tsentence" data-sentence="174">정말 흥미진진한 이야기를 접하면 몇 시간 동안 좋은 책에서 완전히 빠져나갈 수 있습니다.</span> <span class="tsentence" data-sentence="175">지금, 저는 &quot;최고 위험한 게임&quot;이라는 단편을 다시 읽고 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="635.736" data-end="640.572" id="sentence-176">I recommended it to a student and I wanted to reread it to refresh it.</span> <span class="sentence" data-start="640.572" data-end="643.058" id="sentence-177">And I usually read right before bed.</span> <span class="sentence" data-start="643.058" data-end="646.167" id="sentence-178">But sometimes I find myself reading at 2 a.m.</span> <span class="sentence" data-start="646.167" data-end="648.170" id="sentence-179">if a book is really gripping.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="176">학생에게 추천하고 다시 읽어보고 신선하게 하고 싶었습니다.</span> <span class="tsentence" data-sentence="177">그리고 저는 보통 잠자리 전에 읽습니다.</span> <span class="tsentence" data-sentence="178">하지만 가끔은 새벽 2시에 책을 읽는다.</span> <span class="tsentence" data-sentence="179">만약 책이 정말 매력적이라면.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="650.970" data-end="651.687" id="sentence-180">Okay, great.</span> <span class="sentence" data-start="651.687" data-end="655.210" id="sentence-181">I think that a lot of people can identify with your answer.</span> <span class="sentence" data-start="655.850" data-end="659.000" id="sentence-182">And I loved hearing you use a lot of great vocabulary.</span> <span class="sentence" data-start="659.000" data-end="663.199" id="sentence-183">You said, I&#x27;m quite an avid reader, which sounded very, very high level.</span> <span class="sentence" data-start="663.199" data-end="668.157" id="sentence-184">You said reading helps you unwind and you can lose yourself in a good book for hours.</span> <span class="sentence" data-start="668.157" data-end="671.657" id="sentence-185">And also I think at the end, you said if a book is gripping.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="180">좋아요, 좋습니다.</span> <span class="tsentence" data-sentence="181">저는 많은 사람들이 여러분의 답변과 일치할 수 있다고 생각합니다.</span> <span class="tsentence" data-sentence="182">그리고 당신이 훌륭한 어휘를 사용하는 것을 듣고 좋아했습니다.</span> <span class="tsentence" data-sentence="183">당신이 말했듯이, 저는 독자적인 독자입니다. 이것은 매우 높은 수준으로 들렸습니다.</span> <span class="tsentence" data-sentence="184">책을 읽는 것이 휴식을 취할 수 있고 몇 시간 동안 좋은 책에서 빠져나갈 수 있다고 하셨죠.</span> <span class="tsentence" data-sentence="185">그리고 마지막으로, 책이 매력적인지 물어봤습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="671.657" data-end="672.415" id="sentence-186">So very good.</span> <span class="sentence" data-start="672.415" data-end="675.449" id="sentence-187">And that means you&#x27;ll stay up at two in the morning.</span> <span class="sentence" data-start="675.449" data-end="675.682" id="sentence-188">Yes.</span> <span class="sentence" data-start="675.682" data-end="676.265" id="sentence-189">All right.</span> <span class="sentence" data-start="676.265" data-end="678.598" id="sentence-190">You want to answer one for us, Michelle?</span> <span class="sentence" data-start="678.598" data-end="678.890" id="sentence-191">Sure.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="186">아주 좋은 것 같아요</span> <span class="tsentence" data-sentence="187">그래서 당신은 새벽 2시에 일어나게 될 겁니다.</span> <span class="tsentence" data-sentence="188">- 그래요</span> <span class="tsentence" data-sentence="189">- 알았어</span> <span class="tsentence" data-sentence="190">우리한테 물어볼래, 미셸?</span> <span class="tsentence" data-sentence="191">네, 그래.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="679.610" data-end="680.181" id="sentence-192">All right.</span> <span class="sentence" data-start="680.181" data-end="682.010" id="sentence-193">What kinds of books do you like?</span> <span class="sentence" data-start="683.720" data-end="685.643" id="sentence-194">I really like page turners.</span> <span class="sentence" data-start="685.643" data-end="692.694" id="sentence-195">To me, I need something that is going to keep my attention, that&#x27;s really gripping good characters.</span> <span class="sentence" data-start="692.694" data-end="696.968" id="sentence-196">I like mysteries, but I don&#x27;t like super, super scary books.</span> <span class="sentence" data-start="696.968" data-end="707.010" id="sentence-197">So I don&#x27;t want something that&#x27;s going to make me so nervous that I can&#x27;t go to sleep because I would hope that reading would help me unwind.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="192">- 알았어</span> <span class="tsentence" data-sentence="193">당신은 어떤 종류의 책을 좋아합니까?</span> <span class="tsentence" data-sentence="194">저는 페이지 트워너를 좋아합니다.</span> <span class="tsentence" data-sentence="195">제게는 좋은 캐릭터를 사로잡을 수 있는 무언가가 필요합니다.</span> <span class="tsentence" data-sentence="196">난 미스터리를 좋아하지만 슈퍼, 슈퍼 무서운 책을 좋아하지 않는다.</span> <span class="tsentence" data-sentence="197">그래서 제가 잠을 잘 수 없을 정도로 긴장하게 만드는 것을 원하지 않습니다. 왜냐하면 읽기가 저를 편안하게 해 줄 수 있기를 바랍니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="707.010" data-end="709.859" id="sentence-198">That&#x27;s really more of the purpose of it.</span> <span class="sentence" data-start="709.859" data-end="719.118" id="sentence-199">But every once in a while, you find yourself reading one of these books that kind of hypes you up instead of the other way around.</span> <span class="sentence" data-start="719.118" data-end="721.967" id="sentence-200">But I love losing myself in a good book.</span> <span class="sentence" data-start="721.967" data-end="723.677" id="sentence-201">Nice, great vocab there.</span> <span class="sentence" data-start="723.677" data-end="727.523" id="sentence-202">You first said, I love page turners right off the bat.</span> <span class="sentence" data-start="727.523" data-end="735.429" id="sentence-203">You&#x27;re talking about needing a storyline to be gripping, but then sharing that you also want to read to unwind.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="198">그게 더 큰 목적이죠.</span> <span class="tsentence" data-sentence="199">하지만 가끔씩 이런 책들 중 하나를 읽게 되는데 그 책들은 반대의 책을 읽지 않고</span> <span class="tsentence" data-sentence="200">하지만 나는 좋은 책에서 자신을 잃는 것을 좋아합니다.</span> <span class="tsentence" data-sentence="201">예쁜, 멋진 어휘가 있습니다.</span> <span class="tsentence" data-sentence="202">처음 말씀드렸듯이, 저는 바로 페이지를 돌리는 것을 좋아합니다.</span> <span class="tsentence" data-sentence="203">당신은 매력적인 스토리 라인이 필요하다는 것을 말하고 있지만, 그리고 휴식을 취하기 위해 읽고 싶은 것을 공유하고 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="735.429" data-end="736.355" id="sentence-204">So it&#x27;s hard.</span> <span class="sentence" data-start="736.355" data-end="748.534" id="sentence-205">There&#x27;s something you did that&#x27;s a really great strategy for IELTS speaking answers where you started speaking in the hypothetical or you&#x27;re saying the general you, right?</span> <span class="sentence" data-start="748.534" data-end="752.950" id="sentence-206">If you have a hard time with this, then you shouldn&#x27;t do that.</span> <span class="sentence" data-start="752.950" data-end="759.435" id="sentence-207">That&#x27;s really great for IELTS answers, especially if you feel like you need to add a little more detail.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="204">그래서 어렵죠.</span> <span class="tsentence" data-sentence="205">IELTS에 대한 훌륭한 전략이 있습니다. 가설적으로 이야기하기 시작했을 때, 또는 일반적인 &#x27;나&#x27;를 말했을 때 말이죠.</span> <span class="tsentence" data-sentence="206">이걸로 어려움을 겪는다면, 그렇게 해서는 안 돼.</span> <span class="tsentence" data-sentence="207">IELTS에 대한 답이 정말 좋죠. 특히 조금 더 자세한 내용을 추가해야 한다고 생각한다면요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="759.435" data-end="765.983" id="sentence-208">You can move away from what you exactly do and talk a little more generally about sort of what people do.</span> <span class="sentence" data-start="765.983" data-end="767.916" id="sentence-209">I can answer one more question.</span> <span class="sentence" data-start="767.916" data-end="769.350" id="sentence-210">You want to ask me one?</span> <span class="sentence" data-start="769.350" data-end="770.258" id="sentence-211">All right, sure.</span> <span class="sentence" data-start="770.258" data-end="770.542" id="sentence-212">Okay.</span> <span class="sentence" data-start="770.542" data-end="772.870" id="sentence-213">So Aubrey, do you have a favorite author?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="208">여러분이 하는 일을 떠나서 사람들이 하는 일에 대해 좀 더 일반적으로 이야기할 수 있습니다.</span> <span class="tsentence" data-sentence="209">한 가지 더 물어볼게요</span> <span class="tsentence" data-sentence="210">한 가지 물어볼래?</span> <span class="tsentence" data-sentence="211">알았어, 당연히</span> <span class="tsentence" data-sentence="212">- 알았어</span> <span class="tsentence" data-sentence="213">오브리, 좋아하는 작가가 있나요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="773.740" data-end="776.557" id="sentence-214">Yeah, it&#x27;s hard to choose a favorite.</span> <span class="sentence" data-start="776.557" data-end="782.497" id="sentence-215">For a long time, I read sci-fi and it was Orson Scott Card, Brandon Sanderson.</span> <span class="sentence" data-start="782.497" data-end="789.197" id="sentence-216">I loved all these sci-fi books, but lately I&#x27;ve gotten really into Toni Morrison novels.</span> <span class="sentence" data-start="789.197" data-end="792.395" id="sentence-217">She&#x27;s probably my current favorite author.</span> <span class="sentence" data-start="792.395" data-end="794.832" id="sentence-218">I&#x27;ve been devouring her writing.</span> <span class="sentence" data-start="794.832" data-end="797.725" id="sentence-219">I&#x27;ve read four in the past six months.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="214">예, 좋아하는 걸 선택하는 게 어렵죠.</span> <span class="tsentence" data-sentence="215">오랫동안 저는 SF를 읽었습니다. 오슨 스콧 카드, 브랜든 샌더슨이었습니다.</span> <span class="tsentence" data-sentence="216">저는 이 모든 SF 책들을 좋아했지만 최근에는 토니 모리슨의 소설에 관심이 많았습니다.</span> <span class="tsentence" data-sentence="217">제 가장 좋아하는 작가인 것 같습니다.</span> <span class="tsentence" data-sentence="218">저는 그녀의 글쓰기를 삼키고 있습니다.</span> <span class="tsentence" data-sentence="219">지난 6개월 동안 4개를 읽었습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="797.725" data-end="803.132" id="sentence-220">Her stories are both thought-provoking and really emotionally gripping.</span> <span class="sentence" data-start="803.132" data-end="804.883" id="sentence-221">They really pull me in.</span> <span class="sentence" data-start="804.883" data-end="815.239" id="sentence-222">I think she has a remarkable ability to create complex characters and explore themes like identity, family, racism, human relationships.</span> <span class="sentence" data-start="815.239" data-end="826.356" id="sentence-223">I really admire how she makes things digestible that aren&#x27;t always easy to read because it is challenging subjects, but it feels really rewarding.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="220">그녀의 이야기는 생각도 불러일으키고 감정도 사로잡는다.</span> <span class="tsentence" data-sentence="221">그들은 정말 나를 끌어들인다.</span> <span class="tsentence" data-sentence="222">저는 그녀가 복잡한 캐릭터를 창조하고 정체성, 가족, 인종차별, 인간관계 같은 주제들을 탐구하는 놀라운 능력을 가지고 있다고 생각합니다.</span> <span class="tsentence" data-sentence="223">저는 그녀가 읽기가 쉽지 않은 것들을 소화할 수 있게 만드는 방법을 정말 존경합니다. 왜냐하면 그것은 도전적인 주제이기 때문입니다. 하지만 정말 유익한 느낌입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="826.356" data-end="829.554" id="sentence-224">I really think she&#x27;s a gifted storyteller.</span> <span class="sentence" data-start="829.554" data-end="835.188" id="sentence-225">Her work has had a lasting impact on everyone, but I&#x27;ve felt that as well.</span> <span class="sentence" data-start="835.188" data-end="838.082" id="sentence-226">I&#x27;ve really enjoyed reading her books.</span> <span class="sentence" data-start="838.082" data-end="841.737" id="sentence-227">That&#x27;s because of the Zero to Well Read podcast.</span> <span class="sentence" data-start="841.737" data-end="853.768" id="sentence-228">I mean, I knew about Toni Morrison, but I listened to one of their podcast episodes and I think it was The Bluest Eye at the time, but then I&#x27;ve read Beloved.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="224">그녀는 정말 재능있는 스토리텔러라고 생각합니다.</span> <span class="tsentence" data-sentence="225">그녀의 작품은 모두에게 지속적인 영향을 끼쳤지만 저도 그렇게 느꼈습니다.</span> <span class="tsentence" data-sentence="226">저는 그녀의 책을 읽는 것을 정말 즐겼습니다.</span> <span class="tsentence" data-sentence="227">그건 Zero to Well Read 팟캐스트 때문이에요.</span> <span class="tsentence" data-sentence="228">토니 모리슨에 대해 알고 있었지만, 그들의 팟캐스트 에피소드 중 하나를 들었는데 그 당시 &#x27;더 블루스트 아이&#x27;라고 생각했는데,</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="853.768" data-end="858.260" id="sentence-229">I&#x27;ve read a few of them and I love Toni Morrison&#x27;s writing.</span> <span class="sentence" data-start="858.260" data-end="865.418" id="sentence-230">I think I bought The Bluest Eye at some sort of library cheap sale and I got excited about it.</span> <span class="sentence" data-start="865.418" data-end="869.606" id="sentence-231">I never actually read it, but I would love to read her.</span> <span class="sentence" data-start="869.606" data-end="872.804" id="sentence-232">This is great for giving a recommendation.</span> <span class="sentence" data-start="872.804" data-end="875.240" id="sentence-233">You&#x27;re really selling it, right?</span> <span class="sentence" data-start="875.240" data-end="880.190" id="sentence-234">I loved how you used the word devouring and emotionally gripping.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="229">몇 편을 읽었고, 토니 모리슨의 글을 좋아합니다.</span> <span class="tsentence" data-sentence="230">저는 어떤 도서관에서 &#x27;블루스트 아이&#x27;를 샀습니다. 그리고 흥분했습니다.</span> <span class="tsentence" data-sentence="231">실제로는 읽어본 적이 없지만, 그녀를 읽으면 좋겠어요.</span> <span class="tsentence" data-sentence="232">추천을 할 수 있어 좋습니다.</span> <span class="tsentence" data-sentence="233">정말 팔아먹는 거야?</span> <span class="tsentence" data-sentence="234">&#x27;먹는 것&#x27;과 &#x27;감정적으로 포착하는 것&#x27;이라는 단어를 사용하는 방식이 좋았습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="880.190" data-end="883.388" id="sentence-235">That was cool what you did with that word.</span> <span class="sentence" data-start="883.388" data-end="895.190" id="sentence-236">One word I loved that you used was digestible because we&#x27;re not talking about food here, but you can talk about other things besides food being digestible.</span> <span class="sentence" data-start="895.190" data-end="902.624" id="sentence-237">Ideas, information, books, or difficult to digest if it&#x27;s something that&#x27;s really hard to read or listen to.</span> <span class="sentence" data-start="902.624" data-end="903.863" id="sentence-238">Yeah, interesting.</span> <span class="sentence" data-start="903.863" data-end="907.030" id="sentence-239">Then I also loved a vocabulary word rewarding.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="235">그 단어로 한 일은 멋지네</span> <span class="tsentence" data-sentence="236">제가 좋아하는 단어 중 하나는 소화 가능하다는 것입니다. 왜냐하면 여기서 음식에 대해 얘기하는 것이 아니기 때문이죠. 하지만 음식이 소화 가능한 것 이외에도 다른 것에 대해 이야기할 수 있습니다.</span> <span class="tsentence" data-sentence="237">아이디어, 정보, 책, 아니면 읽거나 듣는 것이 정말 어려운 일이면 소화하기가 어렵습니다.</span> <span class="tsentence" data-sentence="238">그래, 흥미롭다</span> <span class="tsentence" data-sentence="239">그리고 저는 또한 보답을 주는 단어들을 사랑했습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="907.030" data-end="908.828" id="sentence-240">To me, that&#x27;s always a good word.</span> <span class="sentence" data-start="908.828" data-end="909.101" id="sentence-241">Nice.</span> <span class="sentence" data-start="909.101" data-end="911.989" id="sentence-242">It&#x27;s interesting if you look at these answers, right?</span> <span class="sentence" data-start="911.989" data-end="919.617" id="sentence-243">If you&#x27;re asked do you have a favorite author, it would not be enough for me to kind of share who my favorite author used to be and current.</span> <span class="sentence" data-start="919.617" data-end="920.544" id="sentence-244">You need details.</span> <span class="sentence" data-start="920.544" data-end="924.086" id="sentence-245">You need to be able to share why, what you love about their work.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="240">제게는 항상 좋은 말이에요.</span> <span class="tsentence" data-sentence="241">- 예쁘네요</span> <span class="tsentence" data-sentence="242">이 답을 보면 흥미롭죠?</span> <span class="tsentence" data-sentence="243">만약 여러분이 좋아하는 작가가 있는지 묻는다면, 제가 좋아하는 저자가 누구였는지 공유하는 것만으로는 충분하지 않을 것입니다.</span> <span class="tsentence" data-sentence="244">세부사항이 필요해요</span> <span class="tsentence" data-sentence="245">왜 그런지, 그들의 일에 대해 좋아하는 것을 공유할 수 있어야 합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="924.086" data-end="929.208" id="sentence-246">A lot of today&#x27;s vocabulary, we use that to describe a person, what we love about their books.</span> <span class="sentence" data-start="929.208" data-end="931.278" id="sentence-247">You can name them, but then share why.</span> <span class="sentence" data-start="931.278" data-end="933.240" id="sentence-248">Be ready to share some good details.</span> <span class="sentence" data-start="933.240" data-end="934.184" id="sentence-249">Yes, exactly.</span> <span class="sentence" data-start="934.184" data-end="935.345" id="sentence-250">This is so nice.</span> <span class="sentence" data-start="935.345" data-end="937.160" id="sentence-251">Now I want to read again.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="246">오늘날 많은 어휘에서, 우리는 그것을 사람을 묘사하기 위해 사용합니다. 우리가 그들의 책에 대해 좋아하는 것을 설명하기 위해서요.</span> <span class="tsentence" data-sentence="247">이름도 붙일 수 있지만 그 이유를 알 수 있습니다.</span> <span class="tsentence" data-sentence="248">좋은 세부사항을 공유할 준비가 되세요.</span> <span class="tsentence" data-sentence="249">그래, 정확히요.</span> <span class="tsentence" data-sentence="250">너무 귀여워요</span> <span class="tsentence" data-sentence="251">이제 다시 읽고 싶어요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="937.720" data-end="937.960" id="sentence-252">Yes.</span> <span class="sentence" data-start="937.960" data-end="940.242" id="sentence-253">I&#x27;m glad we have inspired you to read.</span> <span class="sentence" data-start="940.242" data-end="943.305" id="sentence-254">I know everyone out there who&#x27;s studying for IELTS.</span> <span class="sentence" data-start="943.305" data-end="952.733" id="sentence-255">You might not feel like you have a ton of time to just read a novel, but you would be amazed how that will help you boost your vocabulary for the IELTS exam.</span> <span class="sentence" data-start="952.733" data-end="955.916" id="sentence-256">We recommend you be reading a novel in IELTS as well.</span> <span class="sentence" data-start="955.916" data-end="959.940" id="sentence-257">For your listening pleasure, if you missed episode 1652, scroll up.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="252">- 그래요</span> <span class="tsentence" data-sentence="253">읽으라고 영감을 준 건 다행입니다.</span> <span class="tsentence" data-sentence="254">저는 IELTS를 공부하는 모든 사람들을 알고 있습니다.</span> <span class="tsentence" data-sentence="255">소설을 읽을 시간도 없을 수도 있지만 IELTS 시험에 대한 어휘력을 향상시키는 데 도움이 될 수 있다는 것은 놀랄 것입니다.</span> <span class="tsentence" data-sentence="256">IELTS에서도 소설을 읽는 것이 좋습니다.</span> <span class="tsentence" data-sentence="257">1652번 에피소드를 놓쳤다면, 위로 스크롤하세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="959.940" data-end="963.122" id="sentence-258">That was Don&#x27;t Miss Out on this band nine vocabulary.</span> <span class="sentence" data-start="963.122" data-end="965.765" id="sentence-259">Some amazing vocab there for IELTS speaking.</span> <span class="sentence" data-start="965.765" data-end="966.245" id="sentence-260">Perfect.</span> <span class="sentence" data-start="966.245" data-end="967.326" id="sentence-261">All right, Aubrey.</span> <span class="sentence" data-start="967.326" data-end="971.770" id="sentence-262">Well, I&#x27;m glad we got to talk about this today and I&#x27;ll speak to you soon.</span> <span class="sentence" data-start="971.770" data-end="972.321" id="sentence-263">Yes, awesome.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="258">이 밴드 9의 어휘는 &quot;Don&#x27;t Miss Out&quot;입니다.</span> <span class="tsentence" data-sentence="259">예쁜 어휘가 있습니다. IELTS을 할 수 있습니다.</span> <span class="tsentence" data-sentence="260">완벽하네</span> <span class="tsentence" data-sentence="261">좋아, 오브리</span> <span class="tsentence" data-sentence="262">오늘 이 문제에 대해 얘기할 수 있어서 기쁘고 곧 얘기할게요</span> <span class="tsentence" data-sentence="263">예, 멋지네요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="972.321" data-end="973.295" id="sentence-264">See you guys next time.</span> <span class="sentence" data-start="973.295" data-end="973.930" id="sentence-265">All right, bye.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="264">다음번에 보자</span> <span class="tsentence" data-sentence="265">안녕하세요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="978.840" data-end="981.759" id="sentence-266">Thanks for listening to IELTS Energy.</span> <span class="sentence" data-start="981.759" data-end="990.120" id="sentence-267">Hit subscribe now and don&#x27;t forget to find your estimated band score at allearsenglish.com slash my score.</span> <span class="sentence" data-start="990.120" data-end="998.790" id="sentence-268">Want to know the secret to making every holiday party better?</span> <span class="sentence" data-start="999.510" data-end="1002.151" id="sentence-269">Bring delicious ice cold Coca-Cola to the table.</span> <span class="sentence" data-start="1002.151" data-end="1008.037" id="sentence-270">Because while everyone celebrates the season a little differently, there&#x27;s one thing everyone can agree on.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="266">IELTS Energy를 들어주셔서 감사합니다.</span> <span class="tsentence" data-sentence="267">지금 가입을 클릭하고 allearsenglish.com에서 추정된 밴드 점수를 찾으러 잊지 마십시오.</span> <span class="tsentence" data-sentence="268">모든 크리스마스 파티를 더 좋게 만드는 비밀을 알고 싶으세요?</span> <span class="tsentence" data-sentence="269">맛있는 얼음 차가운 코카콜라를 테이블로 가져오세요.</span> <span class="tsentence" data-sentence="270">왜냐하면 모든 사람들이 계절을 조금 다르게 축하하는 동안, 모두가 동의할 수 있는 한 가지가 있습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1008.037" data-end="1015.299" id="sentence-271">Coca-Cola is the ultimate crowd pleaser, bringing delicious refreshing taste to every meal and extra joy to every holiday gathering.</span> <span class="sentence" data-start="1015.299" data-end="1016.730" id="sentence-272">Bring the joy this season.</span> <span class="sentence" data-start="1016.730" data-end="1017.610" id="sentence-273">Enjoy Coca-Cola.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="271">코카콜라는 대중들을 즐겁게 하는 최고의 음식입니다. 모든 식사에는 맛있는 신선한 맛을 보이며, 모든 축제 모임에는 추가적인 즐거움을 가져다 줍니다.</span> <span class="tsentence" data-sentence="272">이번 시즌에 즐거움을 가져오세요.</span> <span class="tsentence" data-sentence="273">코카콜라를 즐기세요.</span></div></div>
+        </div>
+
+        <div class="footer">
+            本集英文原文出自 <a href="https://www.allearsenglish.com/myscore" target="_blank" rel="noopener">allearsenglish.com</a>（2026-12-25），各语种译文由机器生成，仅供学习参考。
+        </div>
+    </div>
+
+    <div class="lang-fab" id="langFab"><div class="lang-fab-menu" id="langFabMenu"><button class="lang-fab-item active" data-lang="ko" data-flag="🇰🇷"><span class="f">🇰🇷</span><span class="n">한국어</span></button></div><button class="lang-fab-btn" id="langFabBtn" aria-label="切换语言">🇰🇷</button></div>
+
+    <script>
+        const audio = document.getElementById('audio');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const speedSelect = document.getElementById('speedSelect');
+        const progressEl = document.getElementById('progress');
+        const sentences = document.querySelectorAll('.sentence');
+
+        let currentLang = 'ko';
+        let activeSentenceIndex = -1;
+        let activeParagraph = null;  // 当前亮起的段落，只在段落切换时才滚动页面
+
+        // 格式化时间
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // 更新进度显示
+        function updateProgress() {
+            progressEl.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration || 0)}`;
+        }
+
+        // 预缓存句子时间轴
+        const sentenceTimes = Array.from(sentences, s => ({
+            start: parseFloat(s.dataset.start),
+            end: parseFloat(s.dataset.end),
+        }));
+
+        // 句间空隙超过这个秒数视为广告/无文本片段（实测一集里最长有 30 多秒）
+        const LONG_GAP = 8;
+        let gapMode = false;
+
+        // 高亮当前句子：一旦某句开始就保持高亮，直到下一句开始（不因停顿/时间空隙闪失）
+        function highlightSentence(time) {
+            let newIndex = -1;
+            for (let i = 0; i < sentenceTimes.length; i++) {
+                if (time >= sentenceTimes[i].start) {
+                    newIndex = i;
+                } else {
+                    break;
+                }
+            }
+
+            // 驻留策略只适用于短停顿；长空隙里继续亮着旧句会让读者以为进度坏了，
+            // 此时改亮「下一句所在段落」并标出提示条。必须当前句已读完（再给 1.5s
+            // 余量，句子 end 是按字数估算的）且下一句还远着，才算空隙；否则一句长句
+            // 会被当成空隙，读到哪里就提前报错。
+            const cur = newIndex >= 0 ? sentenceTimes[newIndex] : null;
+            const nxt = newIndex + 1 < sentenceTimes.length ? sentenceTimes[newIndex + 1] : null;
+            const inGap = !!(nxt && (!cur || time > cur.end + 1.5) && nxt.start - time > LONG_GAP);
+
+            // 当前句未变化且空隙状态也没变则什么都不做，保证高亮稳定不闪烁
+            if (newIndex === activeSentenceIndex && inGap === gapMode) return;
+
+            activeSentenceIndex = newIndex;
+            gapMode = inGap;
+
+            sentences.forEach((sent, index) => {
+                sent.classList.toggle('active', index === newIndex && !inGap);
+                sent.classList.toggle('played', index < newIndex || (inGap && index === newIndex));
+            });
+
+            // 译文里正在读的那句同步高亮（与英文句同一 data-sentence）
+            document.querySelectorAll('.tsentence').forEach(t => {
+                const idx = parseInt(t.dataset.sentence, 10);
+                t.classList.toggle('active', idx === newIndex && !inGap);
+                t.classList.toggle('played', idx < newIndex || (inGap && idx === newIndex));
+            });
+
+            // 当前句所在段落整体亮起来（不用 :has()，兼容旧内核）
+            document.querySelectorAll('.paragraph').forEach(p => {
+                p.classList.remove('active');
+                p.classList.remove('gap-next');
+            });
+
+            // 空隙里提前看「要继续的那一句」，正常播放时看当前句
+            const focusIndex = inGap ? newIndex + 1 : newIndex;
+            if (focusIndex !== -1 && sentences[focusIndex]) {
+                const focusSent = sentences[focusIndex];
+                const para = focusSent.closest('.paragraph');
+                if (para) {
+                    if (inGap) para.classList.add('gap-next');
+                    else para.classList.add('active');
+
+                    // 仅在段落切换时滚动，段内句子切换不动页面偏移，避免闪烁
+                    if (para !== activeParagraph) {
+                        focusSent.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        activeParagraph = para;
+                    }
+                }
+            } else {
+                activeParagraph = null;
+            }
+
+            // 翻译不再逐句切换显示，整段可见性由语言标签控制
+        }
+
+        // 播放/暂停
+        playPauseBtn.addEventListener('click', () => {
+            if (audio.paused) {
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            } else {
+                audio.pause();
+                playPauseBtn.textContent = 'Play';
+            }
+        });
+
+        // 速度控制
+        speedSelect.addEventListener('change', () => {
+            audio.playbackRate = parseFloat(speedSelect.value);
+        });
+
+        // 音频时间更新
+        audio.addEventListener('timeupdate', () => {
+            updateProgress();
+            highlightSentence(audio.currentTime);
+        });
+
+        // 音频结束：保留最后一句的高亮，不清除
+        audio.addEventListener('ended', () => {
+            playPauseBtn.textContent = 'Play';
+        });
+
+        // 点击句子跳转
+        sentences.forEach((sent, index) => {
+            sent.addEventListener('click', () => {
+                const start = parseFloat(sent.dataset.start);
+                audio.currentTime = start;
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            });
+        });
+
+        // 语言悬浮按钮：点开列出全部语种，选中后收起；按钮可拖动，fixed 不随页面滚动
+        const langFab = document.getElementById('langFab');
+        if (langFab) {
+            const fabBtn = document.getElementById('langFabBtn');
+            const fabMenu = document.getElementById('langFabMenu');
+            const fabItems = Array.from(fabMenu.querySelectorAll('.lang-fab-item'));
+            const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+            // 初始定位到右下角
+            const pad = 16;
+            langFab.style.left = (window.innerWidth - fabBtn.offsetWidth - pad) + 'px';
+            langFab.style.top = (window.innerHeight - fabBtn.offsetHeight - pad) + 'px';
+
+            const openMenu = (open) => {
+                langFab.classList.toggle('open', open);
+                if (!open) return;
+                // 按四周可用空间决定菜单朝哪边展开，避免被屏幕边缘裁掉
+                const r = langFab.getBoundingClientRect();
+                const above = r.top > 280;
+                fabMenu.style.bottom = above ? '62px' : 'auto';
+                fabMenu.style.top = above ? 'auto' : (fabBtn.offsetHeight + 10) + 'px';
+                const leftAlign = (window.innerWidth - r.right) < 170;
+                fabMenu.style.right = leftAlign ? 'auto' : '0';
+                fabMenu.style.left = leftAlign ? '0' : 'auto';
+            };
+
+            const setLang = (lang, flag) => {
+                currentLang = lang;
+                fabItems.forEach(i => i.classList.toggle('active', i.dataset.lang === lang));
+                fabBtn.textContent = flag;
+                updateLanguageVisibility();
+            };
+
+            fabItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    setLang(item.dataset.lang, item.dataset.flag);
+                    openMenu(false);
+                });
+            });
+
+            // 拖动 vs 点击：用位移阈值区分，超过 5px 视为拖动，否则当点击展开/收起
+            let drag = null;
+            fabBtn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                const r = langFab.getBoundingClientRect();
+                drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false };
+                fabBtn.setPointerCapture(e.pointerId);
+            });
+            fabBtn.addEventListener('pointermove', (e) => {
+                if (!drag) return;
+                const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+                if (!drag.moved && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) drag.moved = true;
+                if (drag.moved) {
+                    const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                    langFab.style.left = clamp(drag.left + dx, 4, window.innerWidth - w - 4) + 'px';
+                    langFab.style.top = clamp(drag.top + dy, 4, window.innerHeight - h - 4) + 'px';
+                }
+            });
+            const endDrag = (e) => {
+                if (!drag) return;
+                const moved = drag.moved;
+                drag = null;
+                try { fabBtn.releasePointerCapture(e.pointerId); } catch (err) {}
+                if (!moved) openMenu(!langFab.classList.contains('open'));
+            };
+            fabBtn.addEventListener('pointerup', endDrag);
+            fabBtn.addEventListener('pointercancel', () => { drag = null; });
+
+            // 点菜单外任意处收起
+            document.addEventListener('click', (e) => {
+                if (!langFab.contains(e.target)) openMenu(false);
+            });
+            // 视口变化时把按钮拉回可视范围，避免拖到窗口外后找不回
+            window.addEventListener('resize', () => {
+                const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                langFab.style.left = clamp(parseFloat(langFab.style.left) || 0, 4, window.innerWidth - w - 4) + 'px';
+                langFab.style.top = clamp(parseFloat(langFab.style.top) || 0, 4, window.innerHeight - h - 4) + 'px';
+            });
+        }
+
+        function updateLanguageVisibility() {
+            // 只显示当前选中语言的整段译文（段落级），英文原文始终可见
+            document.querySelectorAll('.translation').forEach(trans => {
+                const lang = trans.classList[1]; // 第二个 class 是语言码
+                trans.classList.toggle('visible', currentLang !== 'en' && lang === currentLang);
+            });
+        }
+
+        // 初始化
+        updateLanguageVisibility();
+        audio.addEventListener('loadedmetadata', updateProgress);
+    </script>
+    <style id="audio-multi-source-style">
+    .audio-status {
+        display: none;
+        margin-top: 8px;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #8a8f99;
+        word-break: break-all;
+    }
+
+    .audio-status.show {
+        display: block;
+    }
+
+    .audio-status.error {
+        color: #c0392b;
+    }
+    </style>
+<script id="audio-multi-source">
+(function () {
+    // 候选按序尝试：raw 直连最快但逐次随机超时，Pages 稳但实测只有约 10KB/s，
+    // 对象存储接上后排在最前。三个源的失效方式不同，所以要逐个退，而不是只挂一条。
+    var CANDIDATES = ["https://raw.githubusercontent.com/yaojgielts/ielts-site/main/audio/2026-12-25-ielts-energy-1654-should-your-ielts-speaking-answers.mp3", "https://yaojgielts.github.io/ielts-site/audio/2026-12-25-ielts-energy-1654-should-your-ielts-speaking-answers.mp3"];
+    var audio = document.getElementById('audio');
+    if (!audio) return;
+
+    var box = document.getElementById('audioStatus');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'audioStatus';
+        box.setAttribute('role', 'status');
+        (audio.parentNode || document.body).appendChild(box);
+    }
+
+    // 只做头部与首帧的按需取数：整集 64kbps 约 8.5MB，开页就全量预拉会把
+    // 下行流量白烧在没点播放的人身上。
+    audio.preload = 'metadata';
+
+    // 挂死的连接既不触发 error 也不触发 end，只能靠计时判定。首字节给 25s：实测 raw
+    // 成功返回时最慢到过 23.6s，设 12s 会把本来能通的源主动判死（第一版就是这么写的）。
+    // 之后每收到一次 progress 就续期，所以慢但还在收字的源不会被掐。
+    var LOAD_TIMEOUT = 25000;
+    var idx = -1;
+    var timer = null;
+    var resumeAt = 0;
+    var wasPlaying = false;
+
+    function hostOf(u) {
+        try { return new URL(u).hostname; } catch (e) { return u; }
+    }
+
+    function setStatus(text, isError) {
+        box.textContent = text || '';
+        box.className = 'audio-status' + (text ? ' show' : '') + (isError ? ' error' : '');
+    }
+
+    function stopWatchdog() {
+        if (timer) { clearTimeout(timer); timer = null; }
+    }
+
+    function armWatchdog() {
+        stopWatchdog();
+        timer = setTimeout(advance, LOAD_TIMEOUT);
+    }
+
+    function uniqueHosts(list) {
+        var seen = [];
+        list.forEach(function (u) {
+            var h = hostOf(u);
+            if (seen.indexOf(h) < 0) seen.push(h);
+        });
+        return seen;
+    }
+
+    function use(i) {
+        idx = i;
+        audio.src = CANDIDATES[i];
+        audio.load();
+        armWatchdog();
+        setStatus(
+            i === 0
+                ? '正在加载：' + hostOf(CANDIDATES[i])
+                : '第 ' + (i + 1) + '/' + CANDIDATES.length + ' 个源重试：' + hostOf(CANDIDATES[i]),
+            false
+        );
+    }
+
+    function advance() {
+        // 已经拿到元数据说明这份源是活的，之后的卡顿属于正常缓冲，不要再换源
+        if (audio.readyState >= 1) { stopWatchdog(); return; }
+        var next = idx + 1;
+        if (next >= CANDIDATES.length) {
+            stopWatchdog();
+            setStatus(
+                '音频取不到：' + uniqueHosts(CANDIDATES).join('、') + ' 都没有响应，稍后重试或刷新页面。',
+                true
+            );
+            return;
+        }
+        // 换源要保住进度和播放意图，否则听到一半遇到超时的学生会被弹回 0:00
+        resumeAt = audio.currentTime || 0;
+        wasPlaying = !audio.paused;
+        use(next);
+    }
+
+    audio.addEventListener('loadedmetadata', function () {
+        stopWatchdog();
+        setStatus('', false);
+        if (wasPlaying && resumeAt > 0 && isFinite(audio.duration) && resumeAt < audio.duration) {
+            audio.currentTime = resumeAt;
+            audio.play().catch(function () { /* 浏览器可能拒绝自动续播，忽略 */ });
+        }
+        resumeAt = 0;
+        wasPlaying = false;
+    });
+
+    // 硬错误（404/403/连接被重置）走这条，和超时共用同一个退避序列
+    audio.addEventListener('error', advance);
+
+    audio.addEventListener('progress', function () {
+        if (idx >= 0 && audio.readyState === 0) armWatchdog();
+    });
+
+    if (!CANDIDATES.length) {
+        setStatus('本集没有可用的音频地址。', true);
+    } else {
+        use(0);
+    }
+})();
+</script>
+</body>
+</html>
