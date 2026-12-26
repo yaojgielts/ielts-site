@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AEE: Let Esther Bruhl Cure Your Pronunciation Woes</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            /* 不能用 overflow: hidden，否则 .lang-tabs 的 sticky 失效（会被当成滚动容器） */
+            overflow: visible;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .header .meta {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .audio-player {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #eee;
+        }
+
+        audio {
+            width: 100%;
+        }
+
+        .lang-fab {
+            position: fixed;
+            z-index: 100;
+            /* left/top 由脚本初始化到右下角，拖动时实时更新；fixed 故不随页面滚动 */
+        }
+
+        .lang-fab-btn {
+            width: 52px;
+            height: 52px;
+            border: none;
+            border-radius: 50%;
+            background: #667eea;
+            color: #fff;
+            font-size: 24px;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+            touch-action: none;  /* 交给指针事件处理拖动，避免触屏滚动时误拖 */
+            user-select: none;
+        }
+
+        .lang-fab-menu {
+            position: absolute;
+            bottom: 62px;
+            right: 0;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+            padding: 6px;
+            min-width: 150px;
+            display: none;
+        }
+
+        .lang-fab.open .lang-fab-menu {
+            display: block;
+        }
+
+        .lang-fab-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 9px 10px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+            color: #333;
+            text-align: left;
+        }
+
+        .lang-fab-item:hover {
+            background: #f0f0f0;
+        }
+
+        .lang-fab-item.active {
+            background: #667eea;
+            color: #fff;
+        }
+
+        .lang-fab-item .f {
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .paragraph {
+            margin-bottom: 25px;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .paragraph.active {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+            box-shadow: 0 2px 8px rgba(255, 193, 7, 0.2);
+        }
+
+        /* 广告/无文本片段：音频在播但文本里没有对应句子，亮出「即将继续」的那一段，
+           免得高亮停在旧句上看着像卡死 */
+        .paragraph.gap-next {
+            background: #eef2ff;
+            border-left-color: #94a3b8;
+        }
+
+        .paragraph.gap-next::before {
+            content: "广告或无文本片段 · 下面即将继续";
+            display: inline-block;
+            font-size: 12px;
+            color: #64748b;
+            background: #e2e8f0;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-bottom: 8px;
+        }
+
+        .original {
+            font-size: 18px;
+            font-weight: 500;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .sentence {
+            cursor: pointer;
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .sentence.played {
+            opacity: 0.55;
+        }
+
+        .sentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .translation {
+            font-size: 16px;
+            color: #444;
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            line-height: 1.85;
+            display: none;
+        }
+
+        .translation.visible {
+            display: block;
+        }
+
+        .lang-label {
+            display: inline-block;
+            font-size: 12px;
+            color: #888;
+            background: #eceff1;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        .tsentence {
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .tsentence.played {
+            opacity: 0.6;
+        }
+
+        .tsentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .controls {
+            padding: 15px 30px;
+            background: #f8f9fa;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5a6fd6;
+        }
+
+        .btn-secondary {
+            background: #e9ecef;
+            color: #495057;
+        }
+
+        .btn-secondary:hover {
+            background: #dee2e6;
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .speed-control select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .progress {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .footer {
+            padding: 20px 30px 28px;
+            border-top: 1px solid #eee;
+            color: #888;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .footer a {
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 8px;
+            }
+
+            .header, .controls {
+                padding: 12px;
+            }
+
+            /* 窄屏把内容区/段落/译文的左右内边距压到最小，让中英对照尽量一屏放下 */
+            .content {
+                padding: 12px 6px;
+            }
+
+            .paragraph {
+                padding: 10px 6px;
+            }
+
+            .translation {
+                padding: 8px 8px;
+            }
+
+            .original {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>AEE: Let Esther Bruhl Cure Your Pronunciation Woes</h1>
+            <div class="meta">
+                <span>Source: All Ears English</span> |
+                <span>Date: 2026-12-26</span>
+                 | <a href="https://www.allearsenglish.com/fluencyscore" style="color: white;">Original Link</a>
+            </div>
+        </div>
+
+        <div class="audio-player">
+            <!-- 候选地址由脚本逐个赋给 audio.src，不在这里挂多条 <source>：
+                 native source 回退只在「取回硬错误」时前进，而我们实测的失败是连接挂死
+                 （raw 那边 1.8s 到 25s 超时都有可能），浏览器既不报错也不换源，得由脚本
+                 计时判定后主动中断重连，同时才能把「哪个源失败了」显示出来。 -->
+            <audio id="audio" controls>
+                Your browser does not support the audio element.
+            </audio>
+            <div class="audio-status" id="audioStatus" role="status"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-primary" id="playPauseBtn">Play</button>
+            <div class="speed-control">
+                <label>Speed:</label>
+                <select id="speedSelect">
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1" selected>1x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="2">2x</option>
+                </select>
+            </div>
+            <div class="progress" id="progress">0:00 / 0:00</div>
+        </div>
+
+        <div class="content" id="content">
+            <div class="paragraph"><div class="original"><span class="sentence" data-start="0.020" data-end="2.584" id="sentence-0">This is an All Ears English podcast.</span> <span class="sentence" data-start="2.584" data-end="5.860" id="sentence-1">Let Esther Bruhl cure your pronunciation woes.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="0">이것은 모든 귀의 영어 팟캐스트입니다.</span> <span class="tsentence" data-sentence="1">에스테르 브루알이 발음 문제를 치료해줘</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="8.260" data-end="14.740" id="sentence-2">Welcome to the All Ears English podcast downloaded more than 200 million times.</span> <span class="sentence" data-start="14.740" data-end="26.934" id="sentence-3">We believe in connection, not perfection with your American host, Aubrey Carter, and today&#x27;s featured guest coming to you from Arizona, USA.</span> <span class="sentence" data-start="26.934" data-end="36.340" id="sentence-4">And to get your transcripts delivered by email every week, go to allearsenglish.com forward slash subscribe.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="2">모든 귀의 영어 팟캐스트에 오신 것을 환영합니다 2억 번 이상 다운로드되었습니다.</span> <span class="tsentence" data-sentence="3">우리는 당신의 미국 호스트인 오브리 카터와 미국의 애리조나에서 당신을 방문하는 손님과 완벽한 연결을 믿지 않습니다.</span> <span class="tsentence" data-sentence="4">그리고 매주 이메일로 송신되는 각본을 받으려면 allearsenglish.com에 접속해서 Slash 가입을 진행하세요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="39.340" data-end="43.607" id="sentence-5">What does breathing have to do with your English pronunciation?</span> <span class="sentence" data-start="43.607" data-end="51.260" id="sentence-6">Find out today when Esther Bruhl from Speak English Clearly joins us to share three tips for clear pronunciation.</span> <span class="sentence" data-start="51.260" data-end="53.391" id="sentence-7">Hello and welcome everyone.</span> <span class="sentence" data-start="53.391" data-end="56.311" id="sentence-8">We have a very exciting announcement.</span> <span class="sentence" data-start="56.311" data-end="60.020" id="sentence-9">We have a special guest with us together today.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="5">호흡은 영어 발음과 어떤 관련이 있습니까?</span> <span class="tsentence" data-sentence="6">오늘 에스더 브루알 (Esther Bruhl) 가 명확하게 영어 사용에 참여하여 명확하게 발음을 할 수있는 세 가지 팁을 공유합니다.</span> <span class="tsentence" data-sentence="7">안녕하세요, 환영합니다.</span> <span class="tsentence" data-sentence="8">아주 흥미진진한 발표가 있습니다.</span> <span class="tsentence" data-sentence="9">오늘 특별한 손님이 함께 계십니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="60.020" data-end="70.280" id="sentence-10">Esther, can you just briefly introduce yourself and then I&#x27;ll give a little bio for you so our listeners know who is here with us?</span> <span class="sentence" data-start="70.280" data-end="71.228" id="sentence-11">That&#x27;s fine.</span> <span class="sentence" data-start="71.228" data-end="74.227" id="sentence-12">I&#x27;m a speech and language pathologist.</span> <span class="sentence" data-start="74.227" data-end="78.173" id="sentence-13">I developed at one point because I&#x27;m in Australia.</span> <span class="sentence" data-start="78.173" data-end="81.488" id="sentence-14">You can hear I have the Australian accent.</span> <span class="sentence" data-start="81.488" data-end="82.829" id="sentence-15">Yes, it&#x27;s lovely.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="10">에스더, 잠깐 자신을 소개해줘요. 그러면 우리 청중들이 누가 우리와 함께 있는지 알 수 있도록 작은 생사를 드리겠습니다.</span> <span class="tsentence" data-sentence="11">괜찮아요</span> <span class="tsentence" data-sentence="12">저는 연설과 언어 병리학자입니다.</span> <span class="tsentence" data-sentence="13">저는 오스트레일리아에 있기 때문에 어느 시점에서 발전했습니다.</span> <span class="tsentence" data-sentence="14">오스트레일리아의 억양이 있네요.</span> <span class="tsentence" data-sentence="15">예, 사랑스럽습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="82.829" data-end="85.039" id="sentence-16">I love an Australian accent.</span> <span class="sentence" data-start="85.039" data-end="92.458" id="sentence-17">And because we have a lot of people who come from other countries just like you do in America.</span> <span class="sentence" data-start="92.458" data-end="98.535" id="sentence-18">There are a lot of people who wanted to feel more confident speaking English.</span> <span class="sentence" data-start="98.535" data-end="107.690" id="sentence-19">A lot of professionals who felt that they needed to sound more trustworthy, et cetera, and get their message across.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="16">오스트레일리아의 억양을 좋아합니다.</span> <span class="tsentence" data-sentence="17">왜냐하면 우리는 많은 사람들이 다른 나라에서 왔기 때문입니다. 여러분들이 미국처럼요.</span> <span class="tsentence" data-sentence="18">많은 사람들이 영어를 좀 더 자신있게 말하고 싶어했습니다.</span> <span class="tsentence" data-sentence="19">많은 전문가들이 더 신뢰할 수 있는 목소리를 내고 그들의 메시지를 전달해야 한다고 느꼈습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="107.690" data-end="113.629" id="sentence-20">So I developed these programs, this course for Australian, British, and American accent.</span> <span class="sentence" data-start="113.629" data-end="117.341" id="sentence-21">And we have Australian, British, and American trainers.</span> <span class="sentence" data-start="117.341" data-end="118.758" id="sentence-22">So it&#x27;s all on point.</span> <span class="sentence" data-start="118.758" data-end="119.028" id="sentence-23">Yes.</span> <span class="sentence" data-start="119.028" data-end="121.930" id="sentence-24">So Esther is a pronunciation expert, right?</span> <span class="sentence" data-start="121.930" data-end="123.077" id="sentence-25">Which is perfect.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="20">그래서 저는 이런 프로그램을 개발했습니다. 호주, 영국, 미국 억양을 위한 과정입니다.</span> <span class="tsentence" data-sentence="21">그리고 우리는 호주, 영국, 미국 트레이너들을 가지고 있습니다.</span> <span class="tsentence" data-sentence="22">그래서 모든 것이 정해진 상태입니다.</span> <span class="tsentence" data-sentence="23">- 그래요</span> <span class="tsentence" data-sentence="24">그래서 에스더는 발음 전문가죠?</span> <span class="tsentence" data-sentence="25">완벽합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="123.077" data-end="126.722" id="sentence-26">So many of our listeners, that is the struggle, right?</span> <span class="sentence" data-start="126.722" data-end="135.630" id="sentence-27">A lot of learning, a lot of vocabulary and grammar, but really struggling to be understood to make sure the message is always clear.</span> <span class="sentence" data-start="135.630" data-end="140.625" id="sentence-28">A lot of the questions we get is about how can I improve my pronunciation?</span> <span class="sentence" data-start="140.625" data-end="147.171" id="sentence-29">So I&#x27;m very excited for the tips you&#x27;re going to share today, but let me give a few details here.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="26">우리의 많은 청중들, 그게 투쟁이죠?</span> <span class="tsentence" data-sentence="27">많은 학습, 많은 어휘와 문법, 하지만 항상 메시지를 명확히 하기 위해 이해하려고 노력합니다.</span> <span class="tsentence" data-sentence="28">우리가 받는 많은 질문들은 어떻게 발음을 향상시킬 수 있는지에 관한 것입니다.</span> <span class="tsentence" data-sentence="29">그래서 저는 오늘 여러분들이 공유할 팁에 대해 매우 흥분하고 있습니다. 하지만 몇 가지 세부사항을 말씀드리겠습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="147.171" data-end="153.042" id="sentence-30">Esther has authored and developed the International Selling Program Speak More Clearly.</span> <span class="sentence" data-start="153.042" data-end="161.411" id="sentence-31">So as you were saying, this is pronunciation courses as well as one-on-one coaching for English as second language speakers.</span> <span class="sentence" data-start="161.411" data-end="164.178" id="sentence-32">So a lot of it&#x27;s about confidence, right?</span> <span class="sentence" data-start="164.178" data-end="169.847" id="sentence-33">A lot of our listeners are working in English or just wanting to connect in English.</span> <span class="sentence" data-start="169.847" data-end="173.087" id="sentence-34">And a lot of that is having clear pronunciation.</span> <span class="sentence" data-start="173.087" data-end="173.694" id="sentence-35">Yes, yes.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="30">에스테르는 국제 판매 프로그램 &#x27;더 명확하게 말하라&#x27;를 작성하고 개발했습니다.</span> <span class="tsentence" data-sentence="31">여러분께서 말씀하셨듯이, 이것은 발음 과정과 영어중독을 위한 1대1 코치입니다.</span> <span class="tsentence" data-sentence="32">그래서 많은 것은 자신감에 관한 것입니다, 그렇지?</span> <span class="tsentence" data-sentence="33">많은 청취자들은 영어로 일하고 있거나 영어로 소통하고 있습니다.</span> <span class="tsentence" data-sentence="34">그리고 그 중 많은 부분이 명확한 발음을 가지고 있습니다.</span> <span class="tsentence" data-sentence="35">그래, 그래.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="173.694" data-end="181.928" id="sentence-36">And it&#x27;s about, if they&#x27;re professionals, they often say, oh, we&#x27;re not sure people are trusting us because of the accent.</span> <span class="sentence" data-start="181.928" data-end="182.940" id="sentence-37">It&#x27;s a problem.</span> <span class="sentence" data-start="182.940" data-end="184.662" id="sentence-38">That&#x27;s a good point, right?</span> <span class="sentence" data-start="184.662" data-end="196.459" id="sentence-39">Because depending on your intonation and your pronunciation, you could accidentally be, you know, there could be some kind of hidden message you don&#x27;t even realize you&#x27;re making, right?</span> <span class="sentence" data-start="196.459" data-end="196.906" id="sentence-40">So yes.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="36">만약 그들이 전문가가라면, 그들은 종종 &quot;오, 우리는 사람들이 억양 때문에 우리를 신뢰하는지 확신하지 못합니다&quot;.라고 말합니다.</span> <span class="tsentence" data-sentence="37">문제가 있어요.</span> <span class="tsentence" data-sentence="38">그건 좋은 말이지?</span> <span class="tsentence" data-sentence="39">왜냐하면 여러분의 인토네이션과 발음에 따라, 여러분은 우연히 어떤 종류의 숨겨진 메시지가 있을 수도 있습니다.</span> <span class="tsentence" data-sentence="40">그래서 그래요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="196.906" data-end="202.709" id="sentence-41">So I&#x27;m very excited for the three tips that you&#x27;re going to share today with our listeners.</span> <span class="sentence" data-start="202.709" data-end="206.152" id="sentence-42">And by the way, Esther has been on the podcast before.</span> <span class="sentence" data-start="206.152" data-end="210.489" id="sentence-43">So if you check in our archives, you can find tips from her as well.</span> <span class="sentence" data-start="210.489" data-end="214.060" id="sentence-44">We&#x27;ll definitely link to the blog, to previous episodes.</span> <span class="sentence" data-start="215.100" data-end="218.700" id="sentence-45">But yeah, excited for three new tips today from Esther.</span> <span class="sentence" data-start="219.340" data-end="219.914" id="sentence-46">Lovely.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="41">그래서 저는 오늘 청중들과 공유할 세 가지 팁에 대해 매우 흥분합니다.</span> <span class="tsentence" data-sentence="42">그런데, 에스더는 전에 팟캐스트에 출연했습니다.</span> <span class="tsentence" data-sentence="43">그래서 우리의 아카이브를 확인하면 그녀로부터 팁도 찾을 수 있습니다.</span> <span class="tsentence" data-sentence="44">우리는 확실히 블로그와 이전 에피소드를 연결할 것입니다.</span> <span class="tsentence" data-sentence="45">하지만 예, 에스테르의 새로운 팁을 듣고 흥분했어요.</span> <span class="tsentence" data-sentence="46">정말 멋지네요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="219.914" data-end="221.227" id="sentence-47">I&#x27;m excited too.</span> <span class="sentence" data-start="221.227" data-end="222.130" id="sentence-48">It&#x27;s great.</span> <span class="sentence" data-start="222.130" data-end="222.540" id="sentence-49">Yeah.</span> <span class="sentence" data-start="222.540" data-end="223.123" id="sentence-50">All right.</span> <span class="sentence" data-start="223.123" data-end="223.939" id="sentence-51">Let&#x27;s dive in.</span> <span class="sentence" data-start="223.939" data-end="227.260" id="sentence-52">What is the first pronunciation tip that you have for us?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="47">나도 흥분했어</span> <span class="tsentence" data-sentence="48">정말 멋지네요</span> <span class="tsentence" data-sentence="49">- 그래요</span> <span class="tsentence" data-sentence="50">- 알았어</span> <span class="tsentence" data-sentence="51">들어가자.</span> <span class="tsentence" data-sentence="52">우리에게 첫 발음 팁은 무엇입니까?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="227.260" data-end="227.653" id="sentence-53">Okay.</span> <span class="sentence" data-start="227.653" data-end="229.855" id="sentence-54">So the first one is linking.</span> <span class="sentence" data-start="229.855" data-end="245.895" id="sentence-55">And your people might already know what that is, but the points that I want to make is that linking in English, and I&#x27;ll explain it in a minute, linking in English makes you sound more flowing and fluent.</span> <span class="sentence" data-start="245.895" data-end="249.826" id="sentence-56">Faster doesn&#x27;t necessarily mean clearer or fluent.</span> <span class="sentence" data-start="249.826" data-end="250.219" id="sentence-57">Okay.</span> <span class="sentence" data-start="250.219" data-end="254.858" id="sentence-58">A lot of people think, oh, I speak fast, but I&#x27;m not clear.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="53">- 알았어</span> <span class="tsentence" data-sentence="54">첫 번째는 연결입니다.</span> <span class="tsentence" data-sentence="55">그리고 여러분의 사람들은 이미 그것이 무엇인지 알고 있을지도 모릅니다. 하지만 제가 말하고자 하는 것은 영어로 연결하는 것입니다.</span> <span class="tsentence" data-sentence="56">더 빠른 것은 반드시 더 명확하거나 유창하다는 것을 의미하지는 않습니다.</span> <span class="tsentence" data-sentence="57">- 알았어</span> <span class="tsentence" data-sentence="58">많은 사람들이 생각하기를, 오, 나는 빨리 말하고 있지만 명확하지 않습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="254.858" data-end="256.274" id="sentence-59">It doesn&#x27;t matter.</span> <span class="sentence" data-start="256.274" data-end="258.711" id="sentence-60">It means I&#x27;m fluent in English.</span> <span class="sentence" data-start="258.711" data-end="259.104" id="sentence-61">Yeah.</span> <span class="sentence" data-start="259.104" data-end="259.340" id="sentence-62">No.</span> <span class="sentence" data-start="259.340" data-end="267.517" id="sentence-63">So linking actually is one of the things that gives you more flowing and fluent sounding English speech.</span> <span class="sentence" data-start="267.517" data-end="285.130" id="sentence-64">But the second point I want to make is that students find that once they learn how to do linking, they can understand native English speakers much better because they begin to understand how we link all these words together.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="59">상관없어</span> <span class="tsentence" data-sentence="60">영어로 유창하다는 뜻이죠.</span> <span class="tsentence" data-sentence="61">- 그래요</span> <span class="tsentence" data-sentence="62">아뇨</span> <span class="tsentence" data-sentence="63">그래서 연결은 실제로 더 유창하고 유창하게 들리는 영어 연설을 제공하는 것들 중 하나입니다.</span> <span class="tsentence" data-sentence="64">하지만 제가 말하고자 하는 두 번째 점은 학생들이 연결하는 법을 배운 후에는 영어 모국어를 훨씬 더 잘 이해할 수 있다는 것을 알게 된다는 것입니다. 왜냐하면 그들은 우리가 이 모든 단어를 어떻게 연결하는지 이해하기 시작하기 때문입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="285.130" data-end="289.213" id="sentence-65">And where does one word stop and where does the next word begin?</span> <span class="sentence" data-start="289.213" data-end="289.851" id="sentence-66">It&#x27;s hard.</span> <span class="sentence" data-start="289.851" data-end="290.170" id="sentence-67">Yeah.</span> <span class="sentence" data-start="290.170" data-end="290.400" id="sentence-68">Yes.</span> <span class="sentence" data-start="290.400" data-end="290.744" id="sentence-69">Right.</span> <span class="sentence" data-start="290.744" data-end="301.479" id="sentence-70">I love that you&#x27;re bringing these details about linking because connected speech is one of the most difficult things about English, both to understand spoken English and to speak clearly.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="65">그리고 한 단어의 끝은 어디에 있고 다음 단어의 시작은 어디에 있습니까?</span> <span class="tsentence" data-sentence="66">어려운 일이야</span> <span class="tsentence" data-sentence="67">- 그래요</span> <span class="tsentence" data-sentence="68">- 그래요</span> <span class="tsentence" data-sentence="69">네, 맞아요</span> <span class="tsentence" data-sentence="70">연결에 대한 이런 세부사항을 소개하는 걸 좋아합니다. 왜냐하면 연결된 언어가 영어에서 가장 어려운 것 중 하나이기 때문입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="301.479" data-end="311.065" id="sentence-71">And you&#x27;re so right that it&#x27;s not about how fast you speak, but if you&#x27;re linking the right words, then regardless of the speed of your speech, you will be understood.</span> <span class="sentence" data-start="311.065" data-end="312.730" id="sentence-72">So yes, this is so important.</span> <span class="sentence" data-start="312.730" data-end="313.151" id="sentence-73">Yeah.</span> <span class="sentence" data-start="313.151" data-end="315.339" id="sentence-74">A quick story, very quick.</span> <span class="sentence" data-start="315.339" data-end="321.986" id="sentence-75">There was a lady that I worked with from one of the Eastern European countries.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="71">그리고 당신은 너무 옳습니다. 당신이 얼마나 빨리 말하는지에 대한 것이 아닙니다. 하지만 올바른 단어를 연결한다면, 당신의 말하기 속도와 상관없이, 여러분은 이해될 것입니다.</span> <span class="tsentence" data-sentence="72">그래서 네, 이것은 매우 중요합니다.</span> <span class="tsentence" data-sentence="73">- 그래요</span> <span class="tsentence" data-sentence="74">짧은 이야기, 아주 빠른 이야기.</span> <span class="tsentence" data-sentence="75">저는 동유럽 국가 중 하나에서 일했던 한 여인이 있었습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="321.986" data-end="330.654" id="sentence-76">English was perfect, had a PhD, worked for the Australian Bureau of Meteorology, which we call the BOM.</span> <span class="sentence" data-start="330.654" data-end="335.450" id="sentence-77">And she came in saying, I can&#x27;t understand my colleagues.</span> <span class="sentence" data-start="336.600" data-end="339.729" id="sentence-78">And she said, oh, they run everything together.</span> <span class="sentence" data-start="339.729" data-end="341.593" id="sentence-79">So I taught her how to link.</span> <span class="sentence" data-start="341.593" data-end="345.454" id="sentence-80">And then she went, oh, now I understand what&#x27;s being said.</span> <span class="sentence" data-start="345.454" data-end="350.913" id="sentence-81">Now I understand what&#x27;s being said exactly when you expect the words to be linked.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="76">영어는 완벽했고, 박사 학위를 받았고, 우리는 BOM라고 부르는 호주 기상청에서 일했습니다.</span> <span class="tsentence" data-sentence="77">그녀는 들어와서, &quot;저는 제 동료들을 이해하지 못합니다.</span> <span class="tsentence" data-sentence="78">그녀가 말하길, 오, 그들은 모든 것을 함께 관리합니다.</span> <span class="tsentence" data-sentence="79">그래서 저는 그녀를 연결하는 법을 가르쳤습니다.</span> <span class="tsentence" data-sentence="80">그리고 나서 그녀는, 오, 이제 내가 무슨 말을 하는지 이해했어요.</span> <span class="tsentence" data-sentence="81">이제 제가 정확히 무슨 말을 하는지 이해하게 되었어요. 단어들이 서로 연결되어 있을 거라고 생각했을 때 말이죠.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="350.913" data-end="355.507" id="sentence-82">And you&#x27;re no longer expecting a breath or a pause between each word.</span> <span class="sentence" data-start="355.507" data-end="357.104" id="sentence-83">It starts to make sense.</span> <span class="sentence" data-start="357.104" data-end="357.837" id="sentence-84">Absolutely.</span> <span class="sentence" data-start="357.837" data-end="358.103" id="sentence-85">Yes.</span> <span class="sentence" data-start="358.103" data-end="364.095" id="sentence-86">And it&#x27;s particularly important, and I&#x27;ll give you one quick example, then we can move on.</span> <span class="sentence" data-start="364.095" data-end="370.219" id="sentence-87">It&#x27;s particularly important for people whose other languages, let&#x27;s say, are syllable times.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="82">그리고 당신은 더 이상 숨을 쉬거나 단 한 단어 사이에 잠시 멈추기를 기대하지 않습니다.</span> <span class="tsentence" data-sentence="83">이해가 되네요.</span> <span class="tsentence" data-sentence="84">- 아녜요</span> <span class="tsentence" data-sentence="85">- 그래요</span> <span class="tsentence" data-sentence="86">그리고 이것은 특히 중요합니다. 저는 한 가지 빠른 예시를 드리겠습니다. 그러면 앞으로 나아갈 수 있습니다.</span> <span class="tsentence" data-sentence="87">예를 들어, 다른 언어가 문자열 시간인 사람들에게는 특히 중요합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="370.219" data-end="373.415" id="sentence-88">So they go da-da-da-da with the stop in between.</span> <span class="sentence" data-start="373.415" data-end="373.814" id="sentence-89">Right.</span> <span class="sentence" data-start="373.814" data-end="376.810" id="sentence-90">And in English, it&#x27;s da-da-da-da-da-da-da-da.</span> <span class="sentence" data-start="376.810" data-end="381.850" id="sentence-91">And we&#x27;ll talk about breathing later in my third point, which is really important.</span> <span class="sentence" data-start="382.970" data-end="385.182" id="sentence-92">So I could say, I have a dog.</span> <span class="sentence" data-start="385.182" data-end="390.673" id="sentence-93">I have a dog, which doesn&#x27;t sound that flowing, and it&#x27;s a bit staccato.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="88">그래서 그들은 그 사이에 있는 정차와 함께 다다다다가 간다.</span> <span class="tsentence" data-sentence="89">네, 맞아요</span> <span class="tsentence" data-sentence="90">그리고 영어로는 다다다다이다.</span> <span class="tsentence" data-sentence="91">그리고 제 세 번째 점에서는 호흡에 대해 나중에 이야기할 것입니다. 이것은 정말 중요합니다.</span> <span class="tsentence" data-sentence="92">그래서 저는 개 하나 있다고 말할 수 있습니다.</span> <span class="tsentence" data-sentence="93">개 하나 있는데, 그 개들은 흐르는 것 같지는 않지만, 좀 뭉쳐있어요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="390.673" data-end="406.918" id="sentence-94">But if you link have a, and the rule, which your speakers may or your people may know, but I&#x27;ll give it quickly, is that if a word ends in a consonant and the next word begins with a vowel, you link them together.</span> <span class="sentence" data-start="406.918" data-end="415.384" id="sentence-95">It&#x27;s as if you take the consonant off the end of the first word and put it on the beginning of the second word.</span> <span class="sentence" data-start="415.384" data-end="419.503" id="sentence-96">So have a, I have a dog, and that sounds more flowing.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="94">하지만 만약 당신이 연결을 한다면, 네 스피커나 네 사람들이 알고 있는 규칙은 단어가 합음으로 끝나고 다음 단어는 음성으로 시작한다면, 그것들을 하나로 연결해야 한다는 것입니다.</span> <span class="tsentence" data-sentence="95">마치 첫 단어의 끝에서 합음자를 빼고 두 번째 단어의 시작에 넣는 것과 같습니다.</span> <span class="tsentence" data-sentence="96">개도 있고, 더 잘 들리는 것 같습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="419.503" data-end="421.333" id="sentence-97">Sometimes you put it on.</span> <span class="sentence" data-start="421.333" data-end="423.240" id="sentence-98">Sometimes you have three.</span> <span class="sentence" data-start="424.520" data-end="427.706" id="sentence-99">Okay, so put it on the table, very choppy.</span> <span class="sentence" data-start="427.706" data-end="430.057" id="sentence-100">Put it on, put it on the table.</span> <span class="sentence" data-start="430.057" data-end="442.420" id="sentence-101">And that&#x27;s why sometimes people say, I can&#x27;t understand what they&#x27;re saying, because we&#x27;re linking it all together and it sounds like one long multi-syllable word.</span> <span class="sentence" data-start="442.420" data-end="442.933" id="sentence-102">Exactly.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="97">가끔은 입는다.</span> <span class="tsentence" data-sentence="98">가끔은 셋이 있습니다.</span> <span class="tsentence" data-sentence="99">좋아, 테이블에 놓아줘요, 정말 짜증났어요</span> <span class="tsentence" data-sentence="100">입어 테이블에 놓아</span> <span class="tsentence" data-sentence="101">그래서 가끔 사람들은 &quot;그들이 무슨 말을 하는지 모르겠어요&quot; 라고 말하기도 합니다. 왜냐하면 우리는 이 모든 것을 서로 연결하고 있고, 그것은 마치 하나의 긴 다자리 단어처럼 들립니다.</span> <span class="tsentence" data-sentence="102">- 맞아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="442.933" data-end="449.023" id="sentence-103">If they could see it written, they would see that it&#x27;s put it on, but that&#x27;s not how we say it.</span> <span class="sentence" data-start="449.023" data-end="452.998" id="sentence-104">We link them together and it becomes, it sounds like one word.</span> <span class="sentence" data-start="452.998" data-end="453.639" id="sentence-105">Put it on.</span> <span class="sentence" data-start="453.639" data-end="454.921" id="sentence-106">Put it on the table.</span> <span class="sentence" data-start="454.921" data-end="459.794" id="sentence-107">And I often say to people, because they go, oh, does that mean I can&#x27;t stop?</span> <span class="sentence" data-start="459.794" data-end="461.717" id="sentence-108">And I say, no, you can&#x27;t stop.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="103">글씨를 볼 수 있다면 입혀있다는 것을 알겠죠. 하지만 우리가 그렇게 말하는 것은 아닙니다.</span> <span class="tsentence" data-sentence="104">서로 연결하면 하나의 단어처럼 들립니다.</span> <span class="tsentence" data-sentence="105">입으세요</span> <span class="tsentence" data-sentence="106">테이블에 올려주세요.</span> <span class="tsentence" data-sentence="107">그리고 저는 종종 사람들에게 이렇게 말하죠. &quot;그건 내가 멈출 수 없다는 뜻인가요?&quot;</span> <span class="tsentence" data-sentence="108">그리고 저는 &quot;아니요, 멈출 수 없어요&quot;. 라고 말했습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="461.717" data-end="468.000" id="sentence-109">You just have to keep going, which means you have to take enough air, which I&#x27;ll talk about after.</span> <span class="sentence" data-start="468.000" data-end="478.129" id="sentence-110">Yeah, I&#x27;m excited for these tips about breathing, because I think a lot of students don&#x27;t realize that their pronunciation struggles might be about breathing.</span> <span class="sentence" data-start="478.129" data-end="478.898" id="sentence-111">Interesting.</span> <span class="sentence" data-start="478.898" data-end="479.796" id="sentence-112">Yes, yes, yes.</span> <span class="sentence" data-start="479.796" data-end="482.360" id="sentence-113">So the second, shall I go to the second?</span> <span class="sentence" data-start="482.360" data-end="483.435" id="sentence-114">Yeah, let&#x27;s do it.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="109">그냥 계속 해야 합니다. 즉, 충분한 공기를 가져야 합니다. 나중에 얘기하겠습니다.</span> <span class="tsentence" data-sentence="110">네, 저는 호흡에 대한 이 팁에 대해 흥분하고 있습니다. 왜냐하면 많은 학생들이 발음으로 어려움을 겪는 것은 호흡에 관한 것이 될 수 있다는 것을 깨닫지 못하기 때문입니다.</span> <span class="tsentence" data-sentence="111">흥미롭습니다.</span> <span class="tsentence" data-sentence="112">그래, 그래, 네.</span> <span class="tsentence" data-sentence="113">그래서 두 번째, 내가 두 번째로 갈까요?</span> <span class="tsentence" data-sentence="114">그래, 해보자</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="483.435" data-end="485.703" id="sentence-115">Let&#x27;s bring your second tip in for us.</span> <span class="sentence" data-start="485.703" data-end="486.360" id="sentence-116">Absolutely.</span> <span class="sentence" data-start="488.060" data-end="491.740" id="sentence-117">Sorry, just one more quick thing on the flowing and fluent and the linking.</span> <span class="sentence" data-start="492.460" data-end="496.780" id="sentence-118">Often from the Asian languages, they turn around and say, I sound choppy.</span> <span class="sentence" data-start="497.740" data-end="508.140" id="sentence-119">And this is one of the, yes, there&#x27;s stress and rhythm and all of that to also work on, but this is one of the things that really helps them sound more flowing and fluid in English.</span> <span class="sentence" data-start="508.140" data-end="508.435" id="sentence-120">Yes.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="115">두 번째 팁을 가져오자</span> <span class="tsentence" data-sentence="116">- 아녜요</span> <span class="tsentence" data-sentence="117">죄송합니다, 순수하고 유동하며 연결하는 것에 대해 한 가지 더 빨리 말씀드리겠습니다.</span> <span class="tsentence" data-sentence="118">종종 아시아어에서, 그들은 돌아서며, &quot;나는 엉뚱한 소리입니다.</span> <span class="tsentence" data-sentence="119">그리고 이것은 스트레스와 리듬과 그 모든 것 중 하나입니다. 하지만 이것은 그들이 더 유창하고 유동하게 영어로 소리를 낼 수 있도록 도와주는 것들 중 하나입니다.</span> <span class="tsentence" data-sentence="120">- 그래요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="508.435" data-end="513.887" id="sentence-121">And you mentioned, you know, stress-timed versus syllable-timed languages.</span> <span class="sentence" data-start="513.887" data-end="529.505" id="sentence-122">This is one of the things where we cannot just expect rules and sounds to be the same language to language, where you have to figure out what&#x27;s different about the new language, how are sounds linked differently.</span> <span class="sentence" data-start="529.505" data-end="536.799" id="sentence-123">That&#x27;s what can really trip us up if we&#x27;re expecting patterns to be the same as our first language.</span> <span class="sentence" data-start="536.799" data-end="537.609" id="sentence-124">Yeah, yeah.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="121">그리고 여러분이 언급한 것은, 스트레스 타이밍 언어와 문자로 타이밍된 언어입니다.</span> <span class="tsentence" data-sentence="122">이것은 새로운 언어와 동일한 언어와 같은 규칙과 소리를 기대할 수 없는 것들 중 하나입니다. 새로운 언어의 차이점은 무엇이고,</span> <span class="tsentence" data-sentence="123">이것이 우리가 우리의 모국어와 동일한 패턴을 기대한다면 우리를 정말로 좌절시킬 수 있습니다.</span> <span class="tsentence" data-sentence="124">그래, 그래.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="537.609" data-end="538.641" id="sentence-125">Okay, exactly.</span> <span class="sentence" data-start="538.641" data-end="544.314" id="sentence-126">Okay, so the second thing I would like to talk about is chunking or phrasing.</span> <span class="sentence" data-start="544.314" data-end="560.595" id="sentence-127">So now the thing here is, okay, so technically a phrase, a group of words in a long sentence can be one to six amounts of words, but it&#x27;s a little bit fluid because sometimes the de-stressed word, you sort of don&#x27;t count.</span> <span class="sentence" data-start="560.595" data-end="563.542" id="sentence-128">So I&#x27;ll give you an example in a minute.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="125">그래, 정확히요</span> <span class="tsentence" data-sentence="126">좋아요, 제가 말하고 싶은 두 번째 것은 쪼개거나 표현하는 것입니다.</span> <span class="tsentence" data-sentence="127">여기서 중요한 것은, 엄밀히 말하자면, 긴 문장의 단어 그룹은 1~6개의 단어의 양이 될 수 있습니다. 하지만 약간 유동적이죠. 왜냐하면 때때로 스트레스를 덜 받는 단어는 계산되지 않기 때문입니다.</span> <span class="tsentence" data-sentence="128">잠시 후에 예를 들어보겠습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="563.542" data-end="578.940" id="sentence-129">But one of the things that I found using this, and I&#x27;ll tell your listeners how to do it in a minute, is I often have, and you probably have too, people that say, I know I speak too quickly, I can&#x27;t slow down.</span> <span class="sentence" data-start="579.500" data-end="586.969" id="sentence-130">Rather than telling them, you need to slow down because they already know, but they don&#x27;t know how to do it.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="129">하지만 제가 이것을 사용하는 것을 발견한 것 중 하나는, 그리고 저는 여러분의 청취자들에게 어떻게 해야 하는지 몇 분 후에 말씀드리겠습니다. 저는 종종 이런 말을 했습니다. 아마 여러분도 그랬을 겁니다. 사람들이 말하죠. &quot;나는 너무 빨리 말하고 느려질 수 없습니다&quot;.</span> <span class="tsentence" data-sentence="130">그들에게 말하기보다는 느려져야 합니다. 왜냐하면 그들은 이미 알고 있지만 어떻게 해야 하는지 모르기 때문입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="586.969" data-end="596.305" id="sentence-131">This whole idea of making your especially longer sentences into phrases or chunks of meaning actually gets them to slow down naturally.</span> <span class="sentence" data-start="596.305" data-end="598.656" id="sentence-132">So it helps them that way as well.</span> <span class="sentence" data-start="598.656" data-end="601.560" id="sentence-133">Yeah, we talk about thought groups, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="131">특히 긴 문장을 표현이나 의미의 조각으로 만드는 이 아이디어는 실제로 자연스럽게 느려지게 합니다.</span> <span class="tsentence" data-sentence="132">그래서 이것도 그들을 도울 수 있습니다.</span> <span class="tsentence" data-sentence="133">그래, 우리는 생각 그룹에 대해 이야기, 그렇지?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="601.560" data-end="619.679" id="sentence-134">When it&#x27;s sort of a chunk that has meaning that is sort of a separate thought, the pause will be before and after that, and once you realize that, everything between that phrase, that chunk, that thought group, you can say that quite quickly and that&#x27;s expected.</span> <span class="sentence" data-start="619.679" data-end="622.860" id="sentence-135">That&#x27;s what someone&#x27;s going to expect to hear.</span> <span class="sentence" data-start="622.860" data-end="627.770" id="sentence-136">But if there&#x27;s a pause in the middle, that will sound unnatural, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="134">어떤 의미 있는 부분이고, 다른 생각일 때, 잠시 멈추는 것은 그 이전과 그 후입니다. 그리고 그 문장, 그 부분, 그 생각 그룹 사이의 모든 것을 깨달을 때, 여러분은 아주 빠르게 그렇게 말할 수 있습니다.</span> <span class="tsentence" data-sentence="135">그게 누군가는 듣기를 기대할 것입니다.</span> <span class="tsentence" data-sentence="136">하지만 그 중간에 잠시 멈추면 자연스럽지 않겠죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="627.770" data-end="631.634" id="sentence-137">The knowing where to pause makes such a difference.</span> <span class="sentence" data-start="631.634" data-end="631.937" id="sentence-138">Yes.</span> <span class="sentence" data-start="631.937" data-end="649.057" id="sentence-139">And it&#x27;s about, because in English listeners listen, even if you have a heavier accent and you chunk and you pause, you&#x27;re giving the English listener time to take in the meaning of that first chunk or section of the sentence.</span> <span class="sentence" data-start="649.057" data-end="649.663" id="sentence-140">Exactly.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="137">멈춰야 할 곳을 아는 것이 큰 차이를 만듭니다.</span> <span class="tsentence" data-sentence="138">- 그래요</span> <span class="tsentence" data-sentence="139">왜냐하면, 영어로 듣는 사람들은 더 무거운 억양을 가지고 있고, 쪼개고 멈추더라도, 영어 청취자에게 문장의 첫 번째 부분이나 부분의 의미를 파악할 시간을 주고 있기 때문입니다.</span> <span class="tsentence" data-sentence="140">- 맞아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="649.663" data-end="659.663" id="sentence-141">There&#x27;s importance in pausing, but I&#x27;m going to use pausing in my third and go through all the different things that pausing can do.</span> <span class="sentence" data-start="659.663" data-end="665.117" id="sentence-142">Also, the chunking is important and I&#x27;ll give you an example in one sec.</span> <span class="sentence" data-start="665.117" data-end="673.071" id="sentence-143">Especially if you&#x27;re using technical language or what you&#x27;re trying to convey is quite complicated, yeah?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="141">잠시 멈추는 것이 중요합니다. 하지만 저는 제 3번째에 잠시 멈추고 잠시 멈추면 할 수 있는 모든 것들을 살펴보겠습니다.</span> <span class="tsentence" data-sentence="142">또한, 쪼개는 것이 중요합니다. 한 초 안에 예를 들어보겠습니다.</span> <span class="tsentence" data-sentence="143">특히 기술적인 언어를 사용하거나 전달하려는 것이 상당히 복잡하다면요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="673.071" data-end="681.783" id="sentence-144">So we call it comprehension dense, but it&#x27;s like you&#x27;ve got a lot to understand in that sentence, as it were, yeah?</span> <span class="sentence" data-start="681.783" data-end="682.238" id="sentence-145">Right.</span> <span class="sentence" data-start="682.238" data-end="686.935" id="sentence-146">And this is important even in someone&#x27;s first language, right?</span> <span class="sentence" data-start="686.935" data-end="692.238" id="sentence-147">If you have all these technical details, you just run it all together.</span> <span class="sentence" data-start="692.238" data-end="694.889" id="sentence-148">You&#x27;re going to lose anyone, right?</span> <span class="sentence" data-start="694.889" data-end="699.510" id="sentence-149">So it&#x27;s especially important when you&#x27;re learning a language.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="144">그래서 우리는 그것을 이해 밀도가라고 부릅니다. 하지만 그 문장에서 이해해야 할 것이 많은 것 같습니다.</span> <span class="tsentence" data-sentence="145">네, 맞아요</span> <span class="tsentence" data-sentence="146">그리고 이것은 누군가의 모국어로도 중요하죠?</span> <span class="tsentence" data-sentence="147">이 모든 기술적인 세부사항을 가지고 있다면, 모두 정리해 보세요.</span> <span class="tsentence" data-sentence="148">당신은 누군가를 잃게 될거야, 그렇지?</span> <span class="tsentence" data-sentence="149">특히 언어를 배울 때 중요합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="699.510" data-end="700.126" id="sentence-150">Yes, yeah.</span> <span class="sentence" data-start="700.126" data-end="705.055" id="sentence-151">So a simple message, I went to the mall and I met my friend and we had a coffee.</span> <span class="sentence" data-start="705.055" data-end="709.430" id="sentence-152">I could go, I went to the mall and I met my friend and we had a coffee.</span> <span class="sentence" data-start="710.150" data-end="713.225" id="sentence-153">Eh, not really that great to understand it.</span> <span class="sentence" data-start="713.225" data-end="715.013" id="sentence-154">Okay, I went to the mall.</span> <span class="sentence" data-start="715.013" data-end="719.376" id="sentence-155">That&#x27;s the first piece of, as you said, what did you call it?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="150">그래, 그래.</span> <span class="tsentence" data-sentence="151">그래서 간단한 메시지로 쇼핑몰에 가서 친구를 만났고 커피를 마셨다.</span> <span class="tsentence" data-sentence="152">쇼핑몰에 가서 친구를 만났고 커피를 마셨다.</span> <span class="tsentence" data-sentence="153">정말 이해가 안되네요</span> <span class="tsentence" data-sentence="154">좋아, 쇼핑몰에 갔어요</span> <span class="tsentence" data-sentence="155">그게 첫 번째 작품인데, 뭐라고 부르셨죠?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="719.376" data-end="720.520" id="sentence-156">A thought group.</span> <span class="sentence" data-start="720.520" data-end="722.070" id="sentence-157">Thought group, sorry.</span> <span class="sentence" data-start="722.070" data-end="724.800" id="sentence-158">Yeah, I&#x27;ll use your language as well.</span> <span class="sentence" data-start="724.800" data-end="727.530" id="sentence-159">So that&#x27;s telling you where you went.</span> <span class="sentence" data-start="727.530" data-end="731.588" id="sentence-160">You didn&#x27;t go to the beach, you went to the mall, okay?</span> <span class="sentence" data-start="731.588" data-end="733.064" id="sentence-161">And I met my friend.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="156">생각 그룹입니다.</span> <span class="tsentence" data-sentence="157">생각 그룹, 죄송합니다.</span> <span class="tsentence" data-sentence="158">네, 나도 네 언어를 쓰겠다.</span> <span class="tsentence" data-sentence="159">그게 어디로 갔는지 말해주는 거죠.</span> <span class="tsentence" data-sentence="160">당신은 해변에 가지 않고 쇼핑몰에 갔습니다.</span> <span class="tsentence" data-sentence="161">그리고 저는 제 친구를 만났습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="733.064" data-end="737.786" id="sentence-162">So I didn&#x27;t meet my lawyer, I met my friend and we had a coffee.</span> <span class="sentence" data-start="737.786" data-end="741.697" id="sentence-163">We didn&#x27;t go into one of the shops and buy something.</span> <span class="sentence" data-start="741.697" data-end="743.910" id="sentence-164">We sat and had a coffee, okay?</span> <span class="sentence" data-start="743.910" data-end="750.920" id="sentence-165">So each of those, this is a simple example, is that thought group giving you information, okay?</span> <span class="sentence" data-start="750.920" data-end="751.310" id="sentence-166">Right.</span> <span class="sentence" data-start="751.310" data-end="754.231" id="sentence-167">And usually there are commas, but not always.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="162">그래서 변호사를 만나지 않고 친구를 만나서 커피를 마셨다.</span> <span class="tsentence" data-sentence="163">우리는 가게에 가서 물건을 사지 않았습니다.</span> <span class="tsentence" data-sentence="164">앉아서 커피 한잔했잖아?</span> <span class="tsentence" data-sentence="165">이 예는 간단합니다. 그 각각의 생각 그룹이 정보를 제공하죠.</span> <span class="tsentence" data-sentence="166">네, 맞아요</span> <span class="tsentence" data-sentence="167">그리고 보통 코마가 있지만 항상 그렇지 않습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="754.231" data-end="755.400" id="sentence-168">Right, not always.</span> <span class="sentence" data-start="755.400" data-end="761.960" id="sentence-169">Yeah, so there&#x27;s that slight pause between each thought group or chunk or phrase.</span> <span class="sentence" data-start="761.960" data-end="767.460" id="sentence-170">I went to the mall, slight pause, and I met my friend and we had a coffee.</span> <span class="sentence" data-start="768.180" data-end="772.116" id="sentence-171">Even if I do it quickly, there&#x27;s a slight pause there.</span> <span class="sentence" data-start="772.116" data-end="776.780" id="sentence-172">I went to the mall and I met my friend and I had a coffee, okay?</span> <span class="sentence" data-start="776.780" data-end="781.080" id="sentence-173">The second, I&#x27;ll give you another example of a complex one.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="168">그렇죠, 항상 아니죠.</span> <span class="tsentence" data-sentence="169">그래, 그래서 각각의 생각 그룹이나 조각 또는 문장 사이에 약간의 휴식이 있습니다.</span> <span class="tsentence" data-sentence="170">쇼핑몰에 가서 잠시 멈춰서 친구를 만나 커피를 마셨다.</span> <span class="tsentence" data-sentence="171">빨리 할지라도 약간의 휴식이 있습니다.</span> <span class="tsentence" data-sentence="172">쇼핑몰에 가서 친구를 만났고 커피를 마셨죠?</span> <span class="tsentence" data-sentence="173">두번째로, 저는 또 다른 복잡한 사례를 보여드리겠습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="781.080" data-end="781.747" id="sentence-174">Yeah?</span> <span class="sentence" data-start="781.747" data-end="782.280" id="sentence-175">Yes.</span> <span class="sentence" data-start="782.280" data-end="787.800" id="sentence-176">Okay, so this is a complex one and I&#x27;m looking down because I&#x27;m going to read it.</span> <span class="sentence" data-start="787.800" data-end="789.498" id="sentence-177">I couldn&#x27;t remember it.</span> <span class="sentence" data-start="789.498" data-end="797.395" id="sentence-178">Okay, of course BPA has enjoyed a successful launch, although the investment into research and development.</span> <span class="sentence" data-start="797.395" data-end="798.649" id="sentence-179">Sorry, I lost it.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="174">- 그래요?</span> <span class="tsentence" data-sentence="175">- 그래요</span> <span class="tsentence" data-sentence="176">좋아요, 이건 복잡합니다. 저는 아래로 보고 있습니다. 왜냐하면 제가 읽으려 하기 때문입니다.</span> <span class="tsentence" data-sentence="177">기억이 나지 않았습니다.</span> <span class="tsentence" data-sentence="178">물론 BPA는 성공적인 발사를 즐겼지만 연구 개발에 대한 투자에도 불구하고</span> <span class="tsentence" data-sentence="179">미안해, 지쳤어.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="798.649" data-end="809.720" id="sentence-180">Although the investment into research and development and the cost of product launch and marketing has put a dent in the bottom line and I can&#x27;t read.</span> <span class="sentence" data-start="809.720" data-end="815.429" id="sentence-181">This is one of those technical sentences that you lost me and my first language is English, right?</span> <span class="sentence" data-start="815.429" data-end="816.535" id="sentence-182">That&#x27;s right, yeah.</span> <span class="sentence" data-start="816.535" data-end="819.914" id="sentence-183">So this is where, and especially if people are presenting.</span> <span class="sentence" data-start="819.914" data-end="820.380" id="sentence-184">Exactly.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="180">비록 연구개발에 대한 투자와 제품 출시와 마케팅에 대한 비용이</span> <span class="tsentence" data-sentence="181">이 문장은 당신이 저를 놓쳤던 기술 문장 중 하나이고, 저의 모국어는 영어입니다.</span> <span class="tsentence" data-sentence="182">네, 맞아요</span> <span class="tsentence" data-sentence="183">그래서 여기가, 특히 사람들이 출연하는 곳이죠.</span> <span class="tsentence" data-sentence="184">- 맞아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="821.100" data-end="824.816" id="sentence-185">Or running a meeting or all of those sorts of things, even socially.</span> <span class="sentence" data-start="824.816" data-end="827.439" id="sentence-186">You know, you don&#x27;t want to run it all together.</span> <span class="sentence" data-start="827.439" data-end="831.701" id="sentence-187">People are going to go, I don&#x27;t know what you want me to understand over here.</span> <span class="sentence" data-start="831.701" data-end="838.040" id="sentence-188">There&#x27;s also that thing of inside, stressing the main meaning words, but we&#x27;re talking about chunking at the moment.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="185">또는 회의를 진행하거나 사회적으로도 그런 것들이죠.</span> <span class="tsentence" data-sentence="186">아시다시피, 당신은 모두 함께 운영하고 싶지 않습니다.</span> <span class="tsentence" data-sentence="187">사람들은 갈거야, 내가 여기서 무엇을 이해하기를 원하는지 모르겠어.</span> <span class="tsentence" data-sentence="188">그 안에 있는 것도 있습니다. 주요 의미의 단어들을 강조하는 것도 있지만, 현재는 덩어리에 대한 이야기입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="838.040" data-end="846.039" id="sentence-189">Yeah, so if I go, of course BPA has enjoyed a successful launch, although the into research and development.</span> <span class="sentence" data-start="846.039" data-end="859.890" id="sentence-190">Sorry, of course BPA has enjoyed a successful launch, although the investment into research and development and the cost of product launch and marketing has put a dent in the bottom line.</span> <span class="sentence" data-start="859.890" data-end="863.223" id="sentence-191">That way you can go, oh, I get the first bit.</span> <span class="sentence" data-start="863.223" data-end="864.704" id="sentence-192">I get the first bit.</span> <span class="sentence" data-start="864.704" data-end="865.074" id="sentence-193">Yeah.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="189">그래, 제가 가면 당연히 BPA는 성공적인 발사를 즐겼지만 연구개발에도 불구하고</span> <span class="tsentence" data-sentence="190">죄송합니다, 물론 BPA는 성공적인 출시를 누렸지만 연구개발에 대한 투자와 제품 출시와 마케팅의 비용은 최종적인 결과를 훼손했습니다.</span> <span class="tsentence" data-sentence="191">그런 식으로 갈 수 있어, 오, 난 첫 번째 조각을 얻을 수 있어.</span> <span class="tsentence" data-sentence="192">난 첫 번째 부분을 알아.</span> <span class="tsentence" data-sentence="193">- 그래요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="865.074" data-end="881.221" id="sentence-194">Right, you can process each thought, each chunk, each phrase as it comes at you so that you&#x27;re ready for the next, and this is all one sentence, but those pauses are very intentional in order to make it comprehensible.</span> <span class="sentence" data-start="881.221" data-end="882.480" id="sentence-195">Exactly, exactly.</span> <span class="sentence" data-start="882.480" data-end="891.145" id="sentence-196">And so that&#x27;s also that concept of, and a lot of students say, oh, they never taught me that in my country of origin.</span> <span class="sentence" data-start="891.145" data-end="893.590" id="sentence-197">And it&#x27;s really tricky, you know?</span> <span class="sentence" data-start="893.590" data-end="893.960" id="sentence-198">Yeah.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="194">맞습니다. 여러분은 모든 생각, 모든 조각, 모든 문장을 처리할 수 있습니다. 다음 문장에 대비할 수 있도록 말이죠. 이 모든 것은 하나의 문장입니다.</span> <span class="tsentence" data-sentence="195">정확히, 정확히.</span> <span class="tsentence" data-sentence="196">그리고 그것은 또한 그 개념입니다. 많은 학생들이 말합니다. 오, 그들은 내 고향에서 그런 것을 가르쳐주지 않았습니다.</span> <span class="tsentence" data-sentence="197">그리고 정말 까다로운 일이죠.</span> <span class="tsentence" data-sentence="198">- 그래요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="893.960" data-end="897.121" id="sentence-199">Yeah, in our first language, it sort of just comes naturally.</span> <span class="sentence" data-start="897.121" data-end="899.245" id="sentence-200">We&#x27;re used to hearing where things pause.</span> <span class="sentence" data-start="899.245" data-end="905.981" id="sentence-201">We pause for the sense of the sentence, but when you&#x27;re learning a new language, you have to think about what&#x27;s the thought group?</span> <span class="sentence" data-start="905.981" data-end="907.691" id="sentence-202">Where do I need to put my pauses?</span> <span class="sentence" data-start="907.691" data-end="908.520" id="sentence-203">That&#x27;s it, yeah.</span> <span class="sentence" data-start="908.520" data-end="912.230" id="sentence-204">So I&#x27;m excited for this third tip about breathing.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="199">네, 우리 모국어에서는 자연스레 나타납니다.</span> <span class="tsentence" data-sentence="200">우리는 어떤 일이 멈춰있는지 듣는 것에 익숙해져 있습니다.</span> <span class="tsentence" data-sentence="201">우리는 문장의 의미를 위해 잠시 멈추지만 새로운 언어를 배울 때 생각해야 합니다. 생각 그룹은 무엇일까요?</span> <span class="tsentence" data-sentence="202">어딨어 휴식?</span> <span class="tsentence" data-sentence="203">그게 다, 그래.</span> <span class="tsentence" data-sentence="204">그래서 호흡에 대한 세 번째 팁에 대해 흥분됩니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="912.230" data-end="922.544" id="sentence-205">We haven&#x27;t talked about this a lot on the podcast, or at least not recently, so this I think is going to be very interesting for listeners.</span> <span class="sentence" data-start="922.544" data-end="922.915" id="sentence-206">Yeah.</span> <span class="sentence" data-start="922.915" data-end="928.777" id="sentence-207">So there are different functions of pausing that you can have for clear speech.</span> <span class="sentence" data-start="928.777" data-end="941.762" id="sentence-208">Okay, first of all, and I&#x27;ll do breathing as well, to give listeners time to comprehend the information, which is what we&#x27;ve just said, especially if it&#x27;s comprehension dense.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="205">우리는 포드캐스트에서 이 문제에 대해 많이 이야기하지 않았습니다. 적어도 최근에는 아닙니다. 그래서 저는 이것이 청취자들에게 매우 흥미롭다고 생각합니다.</span> <span class="tsentence" data-sentence="206">- 그래요</span> <span class="tsentence" data-sentence="207">그래서 명확한 연설을 할 수 있는 다양한 휴식 기능이 있습니다.</span> <span class="tsentence" data-sentence="208">우선, 저는 호흡을 할 것입니다. 청취자들에게 정보를 이해하는데 시간을 주기 위해서요. 우리가 방금 말한 것 처럼요. 특히 이해가 강하다면요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="941.762" data-end="945.843" id="sentence-209">Okay, to give speakers time to breathe, to take in air.</span> <span class="sentence" data-start="945.843" data-end="949.628" id="sentence-210">Enough air is important for a whole lot of reasons.</span> <span class="sentence" data-start="949.628" data-end="964.023" id="sentence-211">First of all, so that if there are a lot of long words in a chunk, in a thought chunk, then you will have enough air to actually pronounce the syllables and the sounds and not swallow the words.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="209">스피커들이 숨을 쉬고, 공기를 흡수할 수 있는 시간을 주기 위해서죠.</span> <span class="tsentence" data-sentence="210">충분한 공기는 여러 가지 이유로 중요합니다.</span> <span class="tsentence" data-sentence="211">우선, 만약 한 조각에 긴 단어들이 많다면, 한 조각의 생각에는 충분한 공기가 있을 것이고, 실제로 문자와 소리를 발음할 수 있고, 단어를 삼키지 않을 수 있을 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="964.023" data-end="974.262" id="sentence-212">I recently had a lesson with somebody from one of the Asian countries, and her syllable, no, sorry, she&#x27;s from a Spanish-speaking country.</span> <span class="sentence" data-start="974.262" data-end="984.354" id="sentence-213">Syllable timing is choppy, and even though her English is very good, she swallowed up a few words and they said, no, you didn&#x27;t breathe.</span> <span class="sentence" data-start="984.354" data-end="987.915" id="sentence-214">You just didn&#x27;t breathe through the whole thing.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="212">최근에 아시아 국가 중 한 명과 수업을 받았는데, 그녀의 문자열은 아뇨, 죄송합니다. 그녀는 스페인어를 사용하는 나라입니다.</span> <span class="tsentence" data-sentence="213">실라블 타이밍은 혼란스럽고, 그녀의 영어는 매우 좋음에도 불구하고 그녀는 몇 단어를 삼키고 그들이 말하길, 아니, 당신은 숨을 쉬지 않았습니다.</span> <span class="tsentence" data-sentence="214">그냥 숨을 쉴 수 없었어</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="987.915" data-end="1011.289" id="sentence-215">Now the thing about breathing is where you are going to do the pause, you don&#x27;t have to breathe on every pause, but where you are going to do the pause, and I&#x27;ll show you an example in a minute, you need to breathe through your mouth, quickly into your abdomen, so where the diaphragm is, but quickly in, like that.</span> <span class="sentence" data-start="1011.289" data-end="1015.370" id="sentence-216">Yeah, it&#x27;s not audible, but I just did it audibly then.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="215">이제 호흡에 대한 문제는 휴식기를 할 필요가 없다는 것입니다. 모든 휴식기에 숨을 쉬지 않아도 됩니다. 하지만 잠시 후에 예를 보여드리겠습니다. 입으로 숨을 들이마세요.</span> <span class="tsentence" data-sentence="216">네, 들릴 수 없는데 그냥 들릴 수도 있게 해줬어요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1016.310" data-end="1018.694" id="sentence-217">That&#x27;s what actors and speakers do.</span> <span class="sentence" data-start="1018.694" data-end="1023.394" id="sentence-218">So if I give you an example for that, no, that&#x27;s a different example.</span> <span class="sentence" data-start="1023.394" data-end="1027.481" id="sentence-219">Well, I&#x27;m going to add really quickly while you locate that.</span> <span class="sentence" data-start="1027.481" data-end="1040.219" id="sentence-220">I love that you&#x27;re talking about swallowing sounds, and I want to make sure everyone listening knows what that means, because it&#x27;s sort of an idiom to say we&#x27;re swallowing a sound, right?</span> <span class="sentence" data-start="1040.219" data-end="1042.603" id="sentence-221">It&#x27;s that it&#x27;s too softened, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="217">그게 배우와 스피커들이 하는 일입니다.</span> <span class="tsentence" data-sentence="218">그래서 제가 그 예시를 준다면, 아니, 그건 다른 예입니다.</span> <span class="tsentence" data-sentence="219">자, 당신이 그것을 찾을 때까지 아주 빨리 추가 할 것입니다.</span> <span class="tsentence" data-sentence="220">당신이 소리를 삼키는 것에 대해 이야기하는 것을 좋아합니다. 그리고 듣는 모든 사람들이 그 의미를 알고 있는지 확인하고 싶습니다. 왜냐하면 우리가 소리를 삼는다고 말하는 것은 일종의 어휘이기 때문입니다.</span> <span class="tsentence" data-sentence="221">너무 부드러워서요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1042.603" data-end="1056.499" id="sentence-222">Some sounds that you want to emphasize, you want to punch harder, you want to say clearly, you can&#x27;t if you don&#x27;t have the breath, because you&#x27;re running out of breath, and so they become softened, right?</span> <span class="sentence" data-start="1056.499" data-end="1067.874" id="sentence-223">They&#x27;re weakened sounds, because the breath isn&#x27;t there to push them out, and so we say we&#x27;re swallowing the sound when we&#x27;re not saying it as loudly as we would like.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="222">어떤 소리를 강조하고, 더 강하게 치고, 숨을 쉬지 않으면 할 수 없습니다. 숨이 막혀서 부드러워집니다.</span> <span class="tsentence" data-sentence="223">그들은 약화된 소리입니다. 왜냐하면 호흡이 그들을 밀어낼 수 없기 때문입니다. 그래서 우리는 우리가 원하는만큼 큰 소리를 하지 않을 때 소리를 삼키고 있다고 말합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1067.874" data-end="1079.659" id="sentence-224">So yes, it&#x27;s about knowing when to breathe and that those quick breaths into your diaphragm so that you don&#x27;t end up trailing off at the end because you can&#x27;t say it loudly.</span> <span class="sentence" data-start="1079.659" data-end="1080.135" id="sentence-225">No, no.</span> <span class="sentence" data-start="1080.135" data-end="1088.650" id="sentence-226">And the other point is it&#x27;s also to be able to pronounce the plural s at the end and the ed at the end and a syllable inside.</span> <span class="sentence" data-start="1088.650" data-end="1093.190" id="sentence-227">Not because you might be saying it, but it&#x27;s too quiet, it&#x27;s softened, and so it&#x27;s not heard.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="224">그래서 그래, 언제 숨을 쉬어야 하는지 알아야 합니다. 그리고 그 빠른 숨결은 변막에 들어가서 말기에 소리를 낼 수 없기 때문에 뒤쳐지지 않도록 해야 합니다.</span> <span class="tsentence" data-sentence="225">아뇨, 아뇨</span> <span class="tsentence" data-sentence="226">그리고 또 다른 점은, 끝에서 &#x27;s&#x27;를 발음하고 끝에는 &#x27;ed&#x27;을 발음할 수 있다는 것입니다.</span> <span class="tsentence" data-sentence="227">그렇게 말하는 건 아니죠. 하지만 너무 조용하고 부드러워서 들리지 않습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1093.190" data-end="1093.434" id="sentence-228">Yeah.</span> <span class="sentence" data-start="1093.434" data-end="1097.290" id="sentence-229">Well, no, some people don&#x27;t even they don&#x27;t have enough air to actually add it.</span> <span class="sentence" data-start="1098.170" data-end="1098.508" id="sentence-230">Yeah.</span> <span class="sentence" data-start="1098.508" data-end="1098.846" id="sentence-231">Okay.</span> <span class="sentence" data-start="1098.846" data-end="1106.625" id="sentence-232">So if I go, then on Tuesday evening, they drew my exact numbers, so I did whatever every other lottery winner does.</span> <span class="sentence" data-start="1106.625" data-end="1118.124" id="sentence-233">And the thing with English is you also have to learn to breathe at the beginning so that you have enough to do that chunk, which takes a little bit of practice, but yeah.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="228">- 그래요</span> <span class="tsentence" data-sentence="229">아니, 어떤 사람들은 그렇지 않습니다. 그들은 실제로 그것을 추가하기에 충분한 공기를 가지고 있지 않습니다.</span> <span class="tsentence" data-sentence="230">- 그래요</span> <span class="tsentence" data-sentence="231">- 알았어</span> <span class="tsentence" data-sentence="232">그래서 제가 가면 화요일 저녁, 그들은 제 정확한 숫자를 뽑았습니다. 그래서 저는 다른 복권 승자가 하는 대로 했습니다.</span> <span class="tsentence" data-sentence="233">그리고 영어의 문제는 처음부터 숨을 쉬는 법을 배워야 한다는 것입니다. 그래서 이 일을 할 수 있을 만큼 충분히 할 수 있습니다. 약간의 연습이 필요합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1118.124" data-end="1118.868" id="sentence-234">Definitely.</span> <span class="sentence" data-start="1118.868" data-end="1128.540" id="sentence-235">So then on Tuesday evening, quick breath in through my mouth, they drew my exact numbers, quick breath, because at the next part is quite long.</span> <span class="sentence" data-start="1129.100" data-end="1132.221" id="sentence-236">So I did what every other lottery winner does.</span> <span class="sentence" data-start="1132.221" data-end="1135.138" id="sentence-237">So I was able to do the Z and the whatever.</span> <span class="sentence" data-start="1135.138" data-end="1135.477" id="sentence-238">Yeah.</span> <span class="sentence" data-start="1135.477" data-end="1136.834" id="sentence-239">I didn&#x27;t fall apart.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="234">확실히.</span> <span class="tsentence" data-sentence="235">그래서 화요일 저녁, 내 입으로 빠르게 숨쉬고, 그들은 제 정확한 숫자를 그려냈습니다. 빠른 숨쉬기, 왜냐하면 다음 부분은 꽤 길기 때문입니다.</span> <span class="tsentence" data-sentence="236">그래서 저는 다른 복권 승자가 하는 일을 했습니다.</span> <span class="tsentence" data-sentence="237">그래서 저는 Z와 다른 것을 할 수 있었습니다.</span> <span class="tsentence" data-sentence="238">- 그래요</span> <span class="tsentence" data-sentence="239">난 무너지지 않았어</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1136.834" data-end="1137.173" id="sentence-240">Yeah.</span> <span class="sentence" data-start="1137.173" data-end="1137.580" id="sentence-241">Right.</span> <span class="sentence" data-start="1137.580" data-end="1140.412" id="sentence-242">So the breathing and it&#x27;s really important.</span> <span class="sentence" data-start="1140.412" data-end="1146.406" id="sentence-243">So as they&#x27;re learning to do a thought chunk, they also need to know to breathe in between.</span> <span class="sentence" data-start="1146.406" data-end="1146.735" id="sentence-244">Yeah.</span> <span class="sentence" data-start="1146.735" data-end="1152.137" id="sentence-245">And I&#x27;m sure for everyone out there listening, you&#x27;ve thought of this for singing.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="240">- 그래요</span> <span class="tsentence" data-sentence="241">네, 맞아요</span> <span class="tsentence" data-sentence="242">그래서 호흡은 정말 중요합니다.</span> <span class="tsentence" data-sentence="243">그래서 그들이 생각을 하는 법을 배우면서, 그 사이에 숨을 쉬는 것도 알아야 합니다.</span> <span class="tsentence" data-sentence="244">- 그래요</span> <span class="tsentence" data-sentence="245">그리고 저는 여러분들이 노래를 부르는 것에 대해 생각해보셨을 것이라고 확신합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1152.137" data-end="1162.280" id="sentence-246">If ever you have been singing, you know that breathing is so important because you need that breath in order to push these sounds out when you&#x27;re singing.</span> <span class="sentence" data-start="1163.080" data-end="1168.208" id="sentence-247">But like I just because I didn&#x27;t have enough air, I got really quiet there when I said singing.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="246">만약 여러분이 노래를 부르던 적이 있다면, 숨쉬는 것이 매우 중요하다는 것을 알고 있습니다. 왜냐하면 여러분이 노래할 때 이런 소리를 내기 위해 숨쉬기가 필요하기 때문입니다.</span> <span class="tsentence" data-sentence="247">하지만 제가 충분한 공기가 없었기 때문에 노래를 부르면서 정말 조용해졌습니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1168.208" data-end="1177.655" id="sentence-248">If we&#x27;re not thinking about our breath and breathing correctly, our sounds do get softened and our what we&#x27;re saying, the message might not be as powerful as we want it to be.</span> <span class="sentence" data-start="1177.655" data-end="1180.138" id="sentence-249">So it&#x27;s not just about singing regular speech.</span> <span class="sentence" data-start="1180.138" data-end="1185.320" id="sentence-250">We also need to think about breath and make sure we have enough breath to make all those sounds.</span> <span class="sentence" data-start="1185.320" data-end="1185.970" id="sentence-251">Exactly.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="248">만약 우리가 호흡과 호흡에 대해 올바르게 생각하지 않는다면 우리의 소리가 부드러워지고 우리가 말하는 것은 우리가 원하는 만큼 강력한 메시지가 아닐 수도 있습니다.</span> <span class="tsentence" data-sentence="249">그래서 그것은 단순히 일반적인 연설을 노래하는 것에 관한 것이 아닙니다.</span> <span class="tsentence" data-sentence="250">우리는 또한 호흡에 대해 생각해야 합니다. 그리고 그 모든 소리를 낼 수 있는 충분한 호흡을 가지고 있는지 확인해야합니다.</span> <span class="tsentence" data-sentence="251">- 맞아요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1185.970" data-end="1193.122" id="sentence-252">And in syllable time languages, you have much more opportunity to breathe between words.</span> <span class="sentence" data-start="1193.122" data-end="1201.899" id="sentence-253">In English, you have to actually work at figuring out wherever the commas are or the end of the phrases are.</span> <span class="sentence" data-start="1201.899" data-end="1206.532" id="sentence-254">But also, there are a couple of other things with pauses.</span> <span class="sentence" data-start="1206.532" data-end="1213.196" id="sentence-255">So pauses are really cool in that way because you can play with them and use them.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="252">그리고 문자열 시간 언어에서는 단어들 사이에 숨을 쉬는 기회가 훨씬 더 많습니다.</span> <span class="tsentence" data-sentence="253">영어에서는 동호가 어디에 있는지 또는 문장의 끝이 어디에 있는지 알아내기 위해 노력해야 합니다.</span> <span class="tsentence" data-sentence="254">하지만 또 다른 몇 가지가 있습니다.</span> <span class="tsentence" data-sentence="255">그래서 휴식은 정말 멋지죠. 왜냐하면 여러분은 그들과 놀고 사용할 수 있기 때문입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1213.196" data-end="1222.136" id="sentence-256">You don&#x27;t have to breathe at every pause, but you can use them to breathe so you can don&#x27;t swallow as we said.</span> <span class="sentence" data-start="1222.136" data-end="1232.295" id="sentence-257">If they&#x27;re giving a talk or a presentation, pausing after an important point emphasizes or highlights what they&#x27;ve just said.</span> <span class="sentence" data-start="1232.295" data-end="1240.341" id="sentence-258">So I&#x27;m going to announce, I think that this year we won&#x27;t have enough finances to redo the product.</span> <span class="sentence" data-start="1240.341" data-end="1242.210" id="sentence-259">I don&#x27;t know, whatever.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="256">모든 휴식시간에 숨을 쉬지 않아도 되지만, 우리가 말했듯이 삼키지 않도록 호흡을 할 수 있습니다.</span> <span class="tsentence" data-sentence="257">만약 그들이 연설이나 프레젠테이션을 하고 있다면, 중요한 점 후에 잠시 멈추는 것은 그들이 방금 말한 것을 강조하거나 강조하는 것입니다.</span> <span class="tsentence" data-sentence="258">그래서 저는 올해 제품을 재사용할 충분한 자금이 없을 것이라고 말씀드리겠습니다.</span> <span class="tsentence" data-sentence="259">나도 몰라, 뭐든.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1242.210" data-end="1247.737" id="sentence-260">So I think that this year, I don&#x27;t think we&#x27;ll have enough finances.</span> <span class="sentence" data-start="1247.737" data-end="1251.882" id="sentence-261">So pauses, so the thing before is really important.</span> <span class="sentence" data-start="1251.882" data-end="1259.359" id="sentence-262">But the last one I want to talk about is, so that&#x27;s to highlight something you&#x27;ve just said.</span> <span class="sentence" data-start="1259.359" data-end="1262.935" id="sentence-263">To highlight something that&#x27;s about to come.</span> <span class="sentence" data-start="1262.935" data-end="1267.323" id="sentence-264">So we&#x27;re about to announce something new in our range.</span> <span class="sentence" data-start="1267.323" data-end="1273.419" id="sentence-265">Now, I&#x27;m going to pause quite a bit there because I want you to all go, oh.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="260">그래서 올해에는 충분한 재정이 없을 것 같습니다.</span> <span class="tsentence" data-sentence="261">그래서 휴식, 그래서 이전 일은 정말 중요합니다.</span> <span class="tsentence" data-sentence="262">하지만 마지막으로 말씀드리고 싶은 것은 당신이 방금 말한 것을 강조하기 위해서입니다.</span> <span class="tsentence" data-sentence="263">앞으로 다가올 것을 강조하기 위해서입니다.</span> <span class="tsentence" data-sentence="264">그래서 우리는 우리의 범위에서 새로운 것을 발표하려고 합니다.</span> <span class="tsentence" data-sentence="265">자, 저는 잠시 멈추고 싶습니다. 여러분들이 모두 떠나길 바랍니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1273.419" data-end="1275.938" id="sentence-266">Right, you&#x27;re building tension.</span> <span class="sentence" data-start="1275.938" data-end="1278.132" id="sentence-267">You&#x27;re building excitement.</span> <span class="sentence" data-start="1278.132" data-end="1281.383" id="sentence-268">You want people to be listening closely.</span> <span class="sentence" data-start="1281.383" data-end="1281.790" id="sentence-269">Yeah.</span> <span class="sentence" data-start="1281.790" data-end="1288.860" id="sentence-270">For the first time ever, we&#x27;re going to be producing a chocolate covered kangaroo bars.</span> <span class="sentence" data-start="1288.860" data-end="1291.136" id="sentence-271">Sorry, I had to get that in.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="266">맞아요, 긴장감을 키우고 있어요.</span> <span class="tsentence" data-sentence="267">당신은 흥미를 키우고 있습니다.</span> <span class="tsentence" data-sentence="268">사람들이 주의 깊게 듣고 싶어.</span> <span class="tsentence" data-sentence="269">- 그래요</span> <span class="tsentence" data-sentence="270">처음으로 우리는 초콜릿으로 덮인 칸고루 바를 생산할 것입니다.</span> <span class="tsentence" data-sentence="271">미안해요, 들어야 했어요.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1291.136" data-end="1292.111" id="sentence-272">Oh, amazing.</span> <span class="sentence" data-start="1292.111" data-end="1292.680" id="sentence-273">I&#x27;m in.</span> <span class="sentence" data-start="1292.680" data-end="1293.907" id="sentence-274">Where do I show up?</span> <span class="sentence" data-start="1293.907" data-end="1296.553" id="sentence-275">Tell me when and where and I&#x27;ll be there.</span> <span class="sentence" data-start="1296.553" data-end="1296.876" id="sentence-276">Yeah.</span> <span class="sentence" data-start="1296.876" data-end="1304.300" id="sentence-277">So the thing about pausing is it&#x27;s not just, it&#x27;s really part of presenting well, being understood well in English.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="272">오, 놀랍습니다.</span> <span class="tsentence" data-sentence="273">내가 들어왔어</span> <span class="tsentence" data-sentence="274">내가 어디 가?</span> <span class="tsentence" data-sentence="275">언제 어디서 왔는지 말해줘요</span> <span class="tsentence" data-sentence="276">- 그래요</span> <span class="tsentence" data-sentence="277">그래서 잠시 멈추는 것은 단순히 잘 표현하는 것이 아니라 영어로 잘 이해되는 것입니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1304.300" data-end="1309.980" id="sentence-278">So yeah, there&#x27;s a whole lot of, as you teach everybody, but yeah, these are the things.</span> <span class="sentence" data-start="1309.980" data-end="1312.821" id="sentence-279">Oh, I&#x27;m so excited to have these three tips.</span> <span class="sentence" data-start="1312.821" data-end="1315.725" id="sentence-280">There&#x27;s a lot when it comes to pronunciation.</span> <span class="sentence" data-start="1315.725" data-end="1318.759" id="sentence-281">There are so many features of connected speech.</span> <span class="sentence" data-start="1318.759" data-end="1323.020" id="sentence-282">Linking is just one of them, but these three tips are huge, right?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="278">그래서, 네, 많은 것들이 있습니다. 모든 사람들에게 가르칠 수 있듯이, 하지만 예, 이런 것들이죠.</span> <span class="tsentence" data-sentence="279">이 3가지 팁을 듣고 너무 흥분했어요</span> <span class="tsentence" data-sentence="280">발음과 관련하여 많은 것들이 있습니다.</span> <span class="tsentence" data-sentence="281">연결된 언어의 특징은 너무 많습니다.</span> <span class="tsentence" data-sentence="282">연결은 그 중 하나일 뿐입니다. 하지만 이 세 가지 팁은 엄청납니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1323.020" data-end="1335.113" id="sentence-283">The pauses, the breaths, these things that a lot of listeners might not have thought of that you do need to be focusing on and improving in order to make sure your speech is always clear.</span> <span class="sentence" data-start="1335.113" data-end="1340.351" id="sentence-284">Esther, thank you so much for joining us today and for bringing these three tips.</span> <span class="sentence" data-start="1340.351" data-end="1345.007" id="sentence-285">Can you share one more time where listeners can find out more about you?</span> <span class="sentence" data-start="1345.007" data-end="1346.041" id="sentence-286">Sure, thank you.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="283">휴식, 호흡, 많은 청중들이 생각하지 못했던 것들이죠. 여러분의 연설이 항상 명확하다는 것을 확인하기 위해 집중하고 개선해야 합니다.</span> <span class="tsentence" data-sentence="284">에스테르, 오늘 우리와 함께해 주셔서 감사합니다. 그리고 이 세 가지 팁을 가져왔기 때문입니다.</span> <span class="tsentence" data-sentence="285">청중들이 당신에 대해 더 많은 것을 배울 수 있는 또 다른 시간을 공유할 수 있습니까?</span> <span class="tsentence" data-sentence="286">네, 고마워요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1346.041" data-end="1351.603" id="sentence-287">Our website is speak more clearly, all spelled normally dot com, speakmoreclearly.com.</span> <span class="sentence" data-start="1351.603" data-end="1353.931" id="sentence-288">Perfect for more pronunciation tips.</span> <span class="sentence" data-start="1353.931" data-end="1354.771" id="sentence-289">Yes, awesome.</span> <span class="sentence" data-start="1354.771" data-end="1361.303" id="sentence-290">And also in our course, we have exactly videos on how to move your mouth to get to particular sounds.</span> <span class="sentence" data-start="1361.303" data-end="1361.820" id="sentence-291">Perfect.</span> <span class="sentence" data-start="1361.820" data-end="1366.254" id="sentence-292">That&#x27;s so key when you&#x27;re trying to work on specific phonemes that are troublesome.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="287">우리의 웹 사이트는 더 명확하게 말하고, 모든 글자는 일반적으로 dot com, speakmoreclearly.com입니다.</span> <span class="tsentence" data-sentence="288">더 많은 발음 팁을 위해 완벽합니다.</span> <span class="tsentence" data-sentence="289">예, 멋지네요</span> <span class="tsentence" data-sentence="290">그리고 또한 우리 수업에서는 특정 사운드에 도달하기 위해 어떻게 입을 움직일 수 있는지에 대한 비디오가 있습니다.</span> <span class="tsentence" data-sentence="291">완벽하네</span> <span class="tsentence" data-sentence="292">문제가 되는 특정 음향을 연구할 때 매우 중요합니다.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1366.254" data-end="1367.750" id="sentence-293">That&#x27;s what you need, right?</span> <span class="sentence" data-start="1367.750" data-end="1370.903" id="sentence-294">So yes, go to speakmoreclearly.com to see more from Esther.</span> <span class="sentence" data-start="1370.903" data-end="1375.070" id="sentence-295">And thank you again for bringing your wisdom, your expertise on pronunciation.</span> <span class="sentence" data-start="1375.070" data-end="1376.406" id="sentence-296">We appreciate it, Esther.</span> <span class="sentence" data-start="1376.406" data-end="1376.940" id="sentence-297">Thank you.</span> <span class="sentence" data-start="1376.940" data-end="1377.995" id="sentence-298">It&#x27;s been a delight.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="293">그게 필요해요, 그렇죠?</span> <span class="tsentence" data-sentence="294">그래서 예, 에스테르에 대해 더 많은 것을 보기 위해 speakmoreclearly.com에 가십시오.</span> <span class="tsentence" data-sentence="295">그리고 다시 한번 여러분의 지혜와 발음에 대한 노하우를 가져온 것에 감사드립니다.</span> <span class="tsentence" data-sentence="296">고마워요, 에스더</span> <span class="tsentence" data-sentence="297">- 고마워요</span> <span class="tsentence" data-sentence="298">정말 즐거웠어요</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1377.995" data-end="1378.523" id="sentence-299">Thank you.</span> <span class="sentence" data-start="1378.523" data-end="1379.420" id="sentence-300">Have a great day.</span> <span class="sentence" data-start="1379.420" data-end="1379.821" id="sentence-301">Bye.</span> <span class="sentence" data-start="1379.821" data-end="1380.223" id="sentence-302">Bye.</span> <span class="sentence" data-start="1380.223" data-end="1384.337" id="sentence-303">Thanks for listening to All Ears English.</span> <span class="sentence" data-start="1384.337" data-end="1388.552" id="sentence-304">Would you like to know your English level?</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="299">- 고마워요</span> <span class="tsentence" data-sentence="300">좋은 날 보내세요.</span> <span class="tsentence" data-sentence="301">안녕하세요</span> <span class="tsentence" data-sentence="302">안녕하세요</span> <span class="tsentence" data-sentence="303">&quot;All Ears English&quot;을 들어주셔서 감사합니다.</span> <span class="tsentence" data-sentence="304">영어 수준을 알고 싶으세요?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="1388.552" data-end="1391.061" id="sentence-305">Take our two minute quiz.</span> <span class="sentence" data-start="1391.061" data-end="1396.380" id="sentence-306">Go to allearsenglish.com forward slash fluency score.</span> <span class="sentence" data-start="1396.380" data-end="1404.149" id="sentence-307">And if you believe in connection, not perfection, then hit subscribe now to make sure you don&#x27;t miss anything.</span> <span class="sentence" data-start="1404.149" data-end="1405.420" id="sentence-308">See you next time.</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="305">2분짜리 퀴즈를 해보세요.</span> <span class="tsentence" data-sentence="306">allearsenglish.com로 이동하세요.</span> <span class="tsentence" data-sentence="307">그리고 완벽한 것이 아니라 연결성을 믿는다면, 아무것도 놓치지 않도록 지금 가입을 클릭하세요.</span> <span class="tsentence" data-sentence="308">다음번에 보자</span></div></div>
+        </div>
+
+        <div class="footer">
+            本集英文原文出自 <a href="https://www.allearsenglish.com/fluencyscore" target="_blank" rel="noopener">allearsenglish.com</a>（2026-12-26），各语种译文由机器生成，仅供学习参考。
+        </div>
+    </div>
+
+    <div class="lang-fab" id="langFab"><div class="lang-fab-menu" id="langFabMenu"><button class="lang-fab-item active" data-lang="ko" data-flag="🇰🇷"><span class="f">🇰🇷</span><span class="n">한국어</span></button></div><button class="lang-fab-btn" id="langFabBtn" aria-label="切换语言">🇰🇷</button></div>
+
+    <script>
+        const audio = document.getElementById('audio');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const speedSelect = document.getElementById('speedSelect');
+        const progressEl = document.getElementById('progress');
+        const sentences = document.querySelectorAll('.sentence');
+
+        let currentLang = 'ko';
+        let activeSentenceIndex = -1;
+        let activeParagraph = null;  // 当前亮起的段落，只在段落切换时才滚动页面
+
+        // 格式化时间
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // 更新进度显示
+        function updateProgress() {
+            progressEl.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration || 0)}`;
+        }
+
+        // 预缓存句子时间轴
+        const sentenceTimes = Array.from(sentences, s => ({
+            start: parseFloat(s.dataset.start),
+            end: parseFloat(s.dataset.end),
+        }));
+
+        // 句间空隙超过这个秒数视为广告/无文本片段（实测一集里最长有 30 多秒）
+        const LONG_GAP = 8;
+        let gapMode = false;
+
+        // 高亮当前句子：一旦某句开始就保持高亮，直到下一句开始（不因停顿/时间空隙闪失）
+        function highlightSentence(time) {
+            let newIndex = -1;
+            for (let i = 0; i < sentenceTimes.length; i++) {
+                if (time >= sentenceTimes[i].start) {
+                    newIndex = i;
+                } else {
+                    break;
+                }
+            }
+
+            // 驻留策略只适用于短停顿；长空隙里继续亮着旧句会让读者以为进度坏了，
+            // 此时改亮「下一句所在段落」并标出提示条。必须当前句已读完（再给 1.5s
+            // 余量，句子 end 是按字数估算的）且下一句还远着，才算空隙；否则一句长句
+            // 会被当成空隙，读到哪里就提前报错。
+            const cur = newIndex >= 0 ? sentenceTimes[newIndex] : null;
+            const nxt = newIndex + 1 < sentenceTimes.length ? sentenceTimes[newIndex + 1] : null;
+            const inGap = !!(nxt && (!cur || time > cur.end + 1.5) && nxt.start - time > LONG_GAP);
+
+            // 当前句未变化且空隙状态也没变则什么都不做，保证高亮稳定不闪烁
+            if (newIndex === activeSentenceIndex && inGap === gapMode) return;
+
+            activeSentenceIndex = newIndex;
+            gapMode = inGap;
+
+            sentences.forEach((sent, index) => {
+                sent.classList.toggle('active', index === newIndex && !inGap);
+                sent.classList.toggle('played', index < newIndex || (inGap && index === newIndex));
+            });
+
+            // 译文里正在读的那句同步高亮（与英文句同一 data-sentence）
+            document.querySelectorAll('.tsentence').forEach(t => {
+                const idx = parseInt(t.dataset.sentence, 10);
+                t.classList.toggle('active', idx === newIndex && !inGap);
+                t.classList.toggle('played', idx < newIndex || (inGap && idx === newIndex));
+            });
+
+            // 当前句所在段落整体亮起来（不用 :has()，兼容旧内核）
+            document.querySelectorAll('.paragraph').forEach(p => {
+                p.classList.remove('active');
+                p.classList.remove('gap-next');
+            });
+
+            // 空隙里提前看「要继续的那一句」，正常播放时看当前句
+            const focusIndex = inGap ? newIndex + 1 : newIndex;
+            if (focusIndex !== -1 && sentences[focusIndex]) {
+                const focusSent = sentences[focusIndex];
+                const para = focusSent.closest('.paragraph');
+                if (para) {
+                    if (inGap) para.classList.add('gap-next');
+                    else para.classList.add('active');
+
+                    // 仅在段落切换时滚动，段内句子切换不动页面偏移，避免闪烁
+                    if (para !== activeParagraph) {
+                        focusSent.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        activeParagraph = para;
+                    }
+                }
+            } else {
+                activeParagraph = null;
+            }
+
+            // 翻译不再逐句切换显示，整段可见性由语言标签控制
+        }
+
+        // 播放/暂停
+        playPauseBtn.addEventListener('click', () => {
+            if (audio.paused) {
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            } else {
+                audio.pause();
+                playPauseBtn.textContent = 'Play';
+            }
+        });
+
+        // 速度控制
+        speedSelect.addEventListener('change', () => {
+            audio.playbackRate = parseFloat(speedSelect.value);
+        });
+
+        // 音频时间更新
+        audio.addEventListener('timeupdate', () => {
+            updateProgress();
+            highlightSentence(audio.currentTime);
+        });
+
+        // 音频结束：保留最后一句的高亮，不清除
+        audio.addEventListener('ended', () => {
+            playPauseBtn.textContent = 'Play';
+        });
+
+        // 点击句子跳转
+        sentences.forEach((sent, index) => {
+            sent.addEventListener('click', () => {
+                const start = parseFloat(sent.dataset.start);
+                audio.currentTime = start;
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            });
+        });
+
+        // 语言悬浮按钮：点开列出全部语种，选中后收起；按钮可拖动，fixed 不随页面滚动
+        const langFab = document.getElementById('langFab');
+        if (langFab) {
+            const fabBtn = document.getElementById('langFabBtn');
+            const fabMenu = document.getElementById('langFabMenu');
+            const fabItems = Array.from(fabMenu.querySelectorAll('.lang-fab-item'));
+            const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+            // 初始定位到右下角
+            const pad = 16;
+            langFab.style.left = (window.innerWidth - fabBtn.offsetWidth - pad) + 'px';
+            langFab.style.top = (window.innerHeight - fabBtn.offsetHeight - pad) + 'px';
+
+            const openMenu = (open) => {
+                langFab.classList.toggle('open', open);
+                if (!open) return;
+                // 按四周可用空间决定菜单朝哪边展开，避免被屏幕边缘裁掉
+                const r = langFab.getBoundingClientRect();
+                const above = r.top > 280;
+                fabMenu.style.bottom = above ? '62px' : 'auto';
+                fabMenu.style.top = above ? 'auto' : (fabBtn.offsetHeight + 10) + 'px';
+                const leftAlign = (window.innerWidth - r.right) < 170;
+                fabMenu.style.right = leftAlign ? 'auto' : '0';
+                fabMenu.style.left = leftAlign ? '0' : 'auto';
+            };
+
+            const setLang = (lang, flag) => {
+                currentLang = lang;
+                fabItems.forEach(i => i.classList.toggle('active', i.dataset.lang === lang));
+                fabBtn.textContent = flag;
+                updateLanguageVisibility();
+            };
+
+            fabItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    setLang(item.dataset.lang, item.dataset.flag);
+                    openMenu(false);
+                });
+            });
+
+            // 拖动 vs 点击：用位移阈值区分，超过 5px 视为拖动，否则当点击展开/收起
+            let drag = null;
+            fabBtn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                const r = langFab.getBoundingClientRect();
+                drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false };
+                fabBtn.setPointerCapture(e.pointerId);
+            });
+            fabBtn.addEventListener('pointermove', (e) => {
+                if (!drag) return;
+                const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+                if (!drag.moved && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) drag.moved = true;
+                if (drag.moved) {
+                    const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                    langFab.style.left = clamp(drag.left + dx, 4, window.innerWidth - w - 4) + 'px';
+                    langFab.style.top = clamp(drag.top + dy, 4, window.innerHeight - h - 4) + 'px';
+                }
+            });
+            const endDrag = (e) => {
+                if (!drag) return;
+                const moved = drag.moved;
+                drag = null;
+                try { fabBtn.releasePointerCapture(e.pointerId); } catch (err) {}
+                if (!moved) openMenu(!langFab.classList.contains('open'));
+            };
+            fabBtn.addEventListener('pointerup', endDrag);
+            fabBtn.addEventListener('pointercancel', () => { drag = null; });
+
+            // 点菜单外任意处收起
+            document.addEventListener('click', (e) => {
+                if (!langFab.contains(e.target)) openMenu(false);
+            });
+            // 视口变化时把按钮拉回可视范围，避免拖到窗口外后找不回
+            window.addEventListener('resize', () => {
+                const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                langFab.style.left = clamp(parseFloat(langFab.style.left) || 0, 4, window.innerWidth - w - 4) + 'px';
+                langFab.style.top = clamp(parseFloat(langFab.style.top) || 0, 4, window.innerHeight - h - 4) + 'px';
+            });
+        }
+
+        function updateLanguageVisibility() {
+            // 只显示当前选中语言的整段译文（段落级），英文原文始终可见
+            document.querySelectorAll('.translation').forEach(trans => {
+                const lang = trans.classList[1]; // 第二个 class 是语言码
+                trans.classList.toggle('visible', currentLang !== 'en' && lang === currentLang);
+            });
+        }
+
+        // 初始化
+        updateLanguageVisibility();
+        audio.addEventListener('loadedmetadata', updateProgress);
+    </script>
+    <style id="audio-multi-source-style">
+    .audio-status {
+        display: none;
+        margin-top: 8px;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #8a8f99;
+        word-break: break-all;
+    }
+
+    .audio-status.show {
+        display: block;
+    }
+
+    .audio-status.error {
+        color: #c0392b;
+    }
+    </style>
+<script id="audio-multi-source">
+(function () {
+    // 候选按序尝试：raw 直连最快但逐次随机超时，Pages 稳但实测只有约 10KB/s，
+    // 对象存储接上后排在最前。三个源的失效方式不同，所以要逐个退，而不是只挂一条。
+    var CANDIDATES = ["https://raw.githubusercontent.com/yaojgielts/ielts-site/main/audio/2026-12-26-aee-let-esther-bruhl-cure-your-pronunciation-woes.mp3", "https://yaojgielts.github.io/ielts-site/audio/2026-12-26-aee-let-esther-bruhl-cure-your-pronunciation-woes.mp3"];
+    var audio = document.getElementById('audio');
+    if (!audio) return;
+
+    var box = document.getElementById('audioStatus');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'audioStatus';
+        box.setAttribute('role', 'status');
+        (audio.parentNode || document.body).appendChild(box);
+    }
+
+    // 只做头部与首帧的按需取数：整集 64kbps 约 8.5MB，开页就全量预拉会把
+    // 下行流量白烧在没点播放的人身上。
+    audio.preload = 'metadata';
+
+    // 挂死的连接既不触发 error 也不触发 end，只能靠计时判定。首字节给 25s：实测 raw
+    // 成功返回时最慢到过 23.6s，设 12s 会把本来能通的源主动判死（第一版就是这么写的）。
+    // 之后每收到一次 progress 就续期，所以慢但还在收字的源不会被掐。
+    var LOAD_TIMEOUT = 25000;
+    var idx = -1;
+    var timer = null;
+    var resumeAt = 0;
+    var wasPlaying = false;
+
+    function hostOf(u) {
+        try { return new URL(u).hostname; } catch (e) { return u; }
+    }
+
+    function setStatus(text, isError) {
+        box.textContent = text || '';
+        box.className = 'audio-status' + (text ? ' show' : '') + (isError ? ' error' : '');
+    }
+
+    function stopWatchdog() {
+        if (timer) { clearTimeout(timer); timer = null; }
+    }
+
+    function armWatchdog() {
+        stopWatchdog();
+        timer = setTimeout(advance, LOAD_TIMEOUT);
+    }
+
+    function uniqueHosts(list) {
+        var seen = [];
+        list.forEach(function (u) {
+            var h = hostOf(u);
+            if (seen.indexOf(h) < 0) seen.push(h);
+        });
+        return seen;
+    }
+
+    function use(i) {
+        idx = i;
+        audio.src = CANDIDATES[i];
+        audio.load();
+        armWatchdog();
+        setStatus(
+            i === 0
+                ? '正在加载：' + hostOf(CANDIDATES[i])
+                : '第 ' + (i + 1) + '/' + CANDIDATES.length + ' 个源重试：' + hostOf(CANDIDATES[i]),
+            false
+        );
+    }
+
+    function advance() {
+        // 已经拿到元数据说明这份源是活的，之后的卡顿属于正常缓冲，不要再换源
+        if (audio.readyState >= 1) { stopWatchdog(); return; }
+        var next = idx + 1;
+        if (next >= CANDIDATES.length) {
+            stopWatchdog();
+            setStatus(
+                '音频取不到：' + uniqueHosts(CANDIDATES).join('、') + ' 都没有响应，稍后重试或刷新页面。',
+                true
+            );
+            return;
+        }
+        // 换源要保住进度和播放意图，否则听到一半遇到超时的学生会被弹回 0:00
+        resumeAt = audio.currentTime || 0;
+        wasPlaying = !audio.paused;
+        use(next);
+    }
+
+    audio.addEventListener('loadedmetadata', function () {
+        stopWatchdog();
+        setStatus('', false);
+        if (wasPlaying && resumeAt > 0 && isFinite(audio.duration) && resumeAt < audio.duration) {
+            audio.currentTime = resumeAt;
+            audio.play().catch(function () { /* 浏览器可能拒绝自动续播，忽略 */ });
+        }
+        resumeAt = 0;
+        wasPlaying = false;
+    });
+
+    // 硬错误（404/403/连接被重置）走这条，和超时共用同一个退避序列
+    audio.addEventListener('error', advance);
+
+    audio.addEventListener('progress', function () {
+        if (idx >= 0 && audio.readyState === 0) armWatchdog();
+    });
+
+    if (!CANDIDATES.length) {
+        setStatus('本集没有可用的音频地址。', true);
+    } else {
+        use(0);
+    }
+})();
+</script>
+</body>
+</html>
