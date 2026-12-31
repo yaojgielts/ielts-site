@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AEE 2749: That&#x27;s So Fun! 3 Ways to Share Excitement in English</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            /* 不能用 overflow: hidden，否则 .lang-tabs 的 sticky 失效（会被当成滚动容器） */
+            overflow: visible;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .header .meta {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .audio-player {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #eee;
+        }
+
+        audio {
+            width: 100%;
+        }
+
+        .lang-fab {
+            position: fixed;
+            z-index: 100;
+            /* left/top 由脚本初始化到右下角，拖动时实时更新；fixed 故不随页面滚动 */
+        }
+
+        .lang-fab-btn {
+            width: 52px;
+            height: 52px;
+            border: none;
+            border-radius: 50%;
+            background: #667eea;
+            color: #fff;
+            font-size: 24px;
+            line-height: 1;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+            touch-action: none;  /* 交给指针事件处理拖动，避免触屏滚动时误拖 */
+            user-select: none;
+        }
+
+        .lang-fab-menu {
+            position: absolute;
+            bottom: 62px;
+            right: 0;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+            padding: 6px;
+            min-width: 150px;
+            display: none;
+        }
+
+        .lang-fab.open .lang-fab-menu {
+            display: block;
+        }
+
+        .lang-fab-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 9px 10px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 15px;
+            color: #333;
+            text-align: left;
+        }
+
+        .lang-fab-item:hover {
+            background: #f0f0f0;
+        }
+
+        .lang-fab-item.active {
+            background: #667eea;
+            color: #fff;
+        }
+
+        .lang-fab-item .f {
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .paragraph {
+            margin-bottom: 25px;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .paragraph.active {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+            box-shadow: 0 2px 8px rgba(255, 193, 7, 0.2);
+        }
+
+        /* 广告/无文本片段：音频在播但文本里没有对应句子，亮出「即将继续」的那一段，
+           免得高亮停在旧句上看着像卡死 */
+        .paragraph.gap-next {
+            background: #eef2ff;
+            border-left-color: #94a3b8;
+        }
+
+        .paragraph.gap-next::before {
+            content: "广告或无文本片段 · 下面即将继续";
+            display: inline-block;
+            font-size: 12px;
+            color: #64748b;
+            background: #e2e8f0;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-bottom: 8px;
+        }
+
+        .original {
+            font-size: 18px;
+            font-weight: 500;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+
+        .sentence {
+            cursor: pointer;
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .sentence.played {
+            opacity: 0.55;
+        }
+
+        .sentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .translation {
+            font-size: 16px;
+            color: #444;
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            line-height: 1.85;
+            display: none;
+        }
+
+        .translation.visible {
+            display: block;
+        }
+
+        .lang-label {
+            display: inline-block;
+            font-size: 12px;
+            color: #888;
+            background: #eceff1;
+            border-radius: 4px;
+            padding: 1px 8px;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        .tsentence {
+            border-radius: 4px;
+            padding: 2px 0;
+            transition: all 0.2s ease;
+        }
+
+        .tsentence.played {
+            opacity: 0.6;
+        }
+
+        .tsentence.active {
+            background: #ffe08a;
+            color: #000;
+            font-weight: 600;
+            box-shadow: 0 0 0 3px #ffe08a;
+        }
+
+        .controls {
+            padding: 15px 30px;
+            background: #f8f9fa;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5a6fd6;
+        }
+
+        .btn-secondary {
+            background: #e9ecef;
+            color: #495057;
+        }
+
+        .btn-secondary:hover {
+            background: #dee2e6;
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .speed-control select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .progress {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .footer {
+            padding: 20px 30px 28px;
+            border-top: 1px solid #eee;
+            color: #888;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .footer a {
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 8px;
+            }
+
+            .header, .controls {
+                padding: 12px;
+            }
+
+            /* 窄屏把内容区/段落/译文的左右内边距压到最小，让中英对照尽量一屏放下 */
+            .content {
+                padding: 12px 6px;
+            }
+
+            .paragraph {
+                padding: 10px 6px;
+            }
+
+            .translation {
+                padding: 8px 8px;
+            }
+
+            .original {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>AEE 2749: That&#x27;s So Fun! 3 Ways to Share Excitement in English</h1>
+            <div class="meta">
+                <span>Source: All Ears English</span> |
+                <span>Date: 2026-12-31</span>
+                 | <a href="https://www.allearsenglish.com/fluencyscore" style="color: white;">Original Link</a>
+            </div>
+        </div>
+
+        <div class="audio-player">
+            <!-- 候选地址由脚本逐个赋给 audio.src，不在这里挂多条 <source>：
+                 native source 回退只在「取回硬错误」时前进，而我们实测的失败是连接挂死
+                 （raw 那边 1.8s 到 25s 超时都有可能），浏览器既不报错也不换源，得由脚本
+                 计时判定后主动中断重连，同时才能把「哪个源失败了」显示出来。 -->
+            <audio id="audio" controls>
+                Your browser does not support the audio element.
+            </audio>
+            <div class="audio-status" id="audioStatus" role="status"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-primary" id="playPauseBtn">Play</button>
+            <div class="speed-control">
+                <label>Speed:</label>
+                <select id="speedSelect">
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1" selected>1x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="2">2x</option>
+                </select>
+            </div>
+            <div class="progress" id="progress">0:00 / 0:00</div>
+        </div>
+
+        <div class="content" id="content">
+            <div class="paragraph"><div class="original"><span class="sentence" data-start="0.000" data-end="4.166" id="sentence-0">This is an all ears English podcast episode 2749.</span> <span class="sentence" data-start="4.166" data-end="5.356" id="sentence-1">That&#x27;s so fun.</span> <span class="sentence" data-start="5.356" data-end="8.927" id="sentence-2">Three ways to share excitement in English.</span> <span class="sentence" data-start="8.927" data-end="15.644" id="sentence-3">Welcome to the all ears English podcast downloaded more than 200 million times.</span> <span class="sentence" data-start="15.644" data-end="19.045" id="sentence-4">Are you feeling stuck with your English?</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="0">这是全听英语播客2749集</span> <span class="tsentence" data-sentence="1">这太有趣了。</span> <span class="tsentence" data-sentence="2">用英语分享兴奋的三种方式。</span> <span class="tsentence" data-sentence="3">欢迎收听英语播客 下载了超过2亿次</span> <span class="tsentence" data-sentence="4">你对你的英语有感觉吗?</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="0">すべての耳はエンゲデ、クレス・マッゼダルの人々の耳である。</span> <span class="tsentence" data-sentence="1">それは、言うべきである。</span> <span class="tsentence" data-sentence="2">エンの道を避けることによって、エンゲデと相対するのだ。</span> <span class="tsentence" data-sentence="3">われわれは皆エンゲデにいる耳を傾けて、時の入口までもなお傾いた。</span> <span class="tsentence" data-sentence="4">あなたは  thing をもって、エンゲデの中にいるのか。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="0">이것은 모든 귀의 영어 팟캐스트 에피소드 2749입니다.</span> <span class="tsentence" data-sentence="1">정말 재미있어요</span> <span class="tsentence" data-sentence="2">영어로 흥미를 나누는 세 가지 방법이 있습니다.</span> <span class="tsentence" data-sentence="3">모든 귀의 영어 팟캐스트에 오신 것을 환영합니다 200백만 번 이상 다운로드되었습니다.</span> <span class="tsentence" data-sentence="4">영어에 갇혀있다고 생각하시나요?</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="0">Dies ist eine ganze Ohren englische Podcast Episode 2749.</span> <span class="tsentence" data-sentence="1">Das ist so lustig.</span> <span class="tsentence" data-sentence="2">Drei Möglichkeiten, Aufregung auf Englisch zu teilen.</span> <span class="tsentence" data-sentence="3">Willkommen in allen Ohren Englisch Podcast heruntergeladen mehr als 200 Millionen mal.</span> <span class="tsentence" data-sentence="4">Fühlst du dich an deinem Englisch festgebunden?</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="0">Il s&#x27;agit d&#x27;un podcast anglais tous oreilles épisode 2749.</span> <span class="tsentence" data-sentence="1">C&#x27;est tellement amusant.</span> <span class="tsentence" data-sentence="2">Trois façons de partager l&#x27;excitation en anglais.</span> <span class="tsentence" data-sentence="3">Bienvenue à toutes les oreilles podcast anglais téléchargé plus de 200 millions de fois.</span> <span class="tsentence" data-sentence="4">Tu te sens coincé avec ton anglais ?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="19.045" data-end="38.601" id="sentence-5">We&#x27;ll show you how to become fearless and fluent by focusing on connection not perfection with your American host Aubrey Carter the IELTS whiz and Lindsay McMahon the English adventurer coming to you from Arizona and Colorado USA.</span> <span class="sentence" data-start="38.601" data-end="50.759" id="sentence-6">To get real-time transcripts right on your phone and create your personalized vocabulary list try the all ears English app for iOS and Android.</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="5">我们会教你如何变得无所畏惧和流利 专注于与你的美国主机奥布里·卡特的不完美的连接 ITShwiz和Lindsay McMahon</span> <span class="tsentence" data-sentence="6">并创建个人化词汇列表, 尝试所有iOS和Android的英语应用程序。</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="5">われわれは、あなたが、だれにも恐怖のない者であるかを、見て、何かについても、知らずに、混乱な軍勢の中にあって、恥を知らせようとするのか。肉のらせが、あなたにから来るのを。</span> <span class="tsentence" data-sentence="6">またその右の手をつくるために、正しい姿をつくってあなたのすみかを造り、あなたのうみをつくり、すべての貫の木をまも、その耳を傾ける者と、すべて &quot; 倒れる者 &quot; と。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="5">우리는 여러분의 미국 호스트 오브리 카터 (Aubrey Carter) 과, IELTS 스탠퍼드 (Lindsay McMahon) 와, 미국 애리조나와 콜로라도에서 찾아오는 영국의 모험가 (English adventurer) 와의 연결에 초점을 맞추어 무겁고 유창하게 행동하는 방법을 보여드리겠습니다.</span> <span class="tsentence" data-sentence="6">실시간으로 전화로 기록하고 개인화된 어휘 목록을 만들려면 iOS 및 Android용 모든 귀 영어 앱을 시도하세요.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="5">Wir zeigen Ihnen, wie Sie furchtlos und fließend werden, indem Sie sich auf die Verbindung nicht Perfektion mit Ihrem amerikanischen Gastgeber Aubrey Carter the IELTS whiz und Lindsay McMahon der englische Abenteurer kommen zu Ihnen aus Arizona und Colorado USA konzentrieren.</span> <span class="tsentence" data-sentence="6">Um Echtzeit-Transkripte direkt auf Ihrem Telefon und erstellen Sie Ihre personalisierte Vokabelliste versuchen Sie die alle Ohren Englisch App für iOS und Android.</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="5">Nous allons vous montrer comment devenir intrépide et fluide en mettant l&#x27;accent sur la connexion pas la perfection avec votre hôte américain Aubrey Carter IELTS whiz et Lindsay McMahon l&#x27;aventurier anglais venant de l&#x27;Arizona et Colorado USA.</span> <span class="tsentence" data-sentence="6">Pour obtenir des transcriptions en temps réel directement sur votre téléphone et créer votre liste de vocabulaire personnalisée, essayez l&#x27;application anglaise toutes oreilles pour iOS et Android.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="50.759" data-end="56.881" id="sentence-7">Start your seven-day free trial at allearsenglish.com forward slash app.</span> <span class="sentence" data-start="56.881" data-end="61.642" id="sentence-8">When a friend shares exciting news do you just say nice?</span> <span class="sentence" data-start="61.642" data-end="71.930" id="sentence-9">Today we share three warm natural ways to show you&#x27;re happy for them so they feel heard and the conversation keeps going.</span> <span class="sentence" data-start="71.930" data-end="73.922" id="sentence-10">Hey Aubrey how&#x27;s it going today?</span> <span class="sentence" data-start="73.922" data-end="75.790" id="sentence-11">I&#x27;m great Lindsay how are you?</span> <span class="sentence" data-start="75.790" data-end="77.035" id="sentence-12">Excellent excellent.</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="7">在Allearsenglish. com上开始为期七天的免费审判,</span> <span class="tsentence" data-sentence="8">当一个朋友分享 令人兴奋的消息 你只是说好?</span> <span class="tsentence" data-sentence="9">今天,我们分享三个温暖的自然方式 来展示你为他们高兴 这样他们就感到听到他们的声音 对话还在继续</span> <span class="tsentence" data-sentence="10">嘿 奥布里 今天怎么样?</span> <span class="tsentence" data-sentence="11">我是伟大的林赛,你好吗?</span> <span class="tsentence" data-sentence="12">非常好的绝佳。</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="7">あなたの寛容を七日にして、すべてのよい報いを受けよ。また、進んでクプテを過ぎる。</span> <span class="tsentence" data-sentence="8">友があなたがたにむかって怒り叫ぶときは、正しい事があると言うのか。</span> <span class="tsentence" data-sentence="9">わたしたちは、あなたがたの知らずに三つの道を暖めて、生活のしていることを知って、正しい生活をしたのです。</span> <span class="tsentence" data-sentence="10">どうして日の行くことはできようか。</span> <span class="tsentence" data-sentence="11">わたしは大きな巣という者ですか。あなたはどうしてそのような証言をしていることでしょうか。</span> <span class="tsentence" data-sentence="12">尊い人たちよ。ここには威厳があり、</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="7">Allearsenglish.com에서 7일 무료 테스트를 시작하세요.</span> <span class="tsentence" data-sentence="8">친구가 흥미진진한 소식을 들려주면 그냥 친절하게 말합니까?</span> <span class="tsentence" data-sentence="9">오늘 우리는 당신이 그들을 위해 행복하다는 것을 보여주는 세 가지 따뜻한 자연스러운 방법을 공유합니다. 그래서 그들이 듣게 되고 대화가 계속되는 것처럼 느껴집니다.</span> <span class="tsentence" data-sentence="10">오브리, 오늘 어땠어?</span> <span class="tsentence" data-sentence="11">난 괜찮아 랜디세, 어땠어?</span> <span class="tsentence" data-sentence="12">아주 훌륭합니다.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="7">Starten Sie Ihre siebentägige kostenlose Testversion bei allerarsenglish.com forward slash app.</span> <span class="tsentence" data-sentence="8">Wenn ein Freund spannende Nachrichten teilt, sagst du einfach nett?</span> <span class="tsentence" data-sentence="9">Heute teilen wir drei warme natürliche Wege zu zeigen, dass Sie glücklich für sie sind, damit sie sich gehört fühlen und das Gespräch weitergeht.</span> <span class="tsentence" data-sentence="10">Hey Aubrey, wie läuft es heute?</span> <span class="tsentence" data-sentence="11">Ich bin toll, Lindsay, wie geht es dir?</span> <span class="tsentence" data-sentence="12">Ausgezeichnet.</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="7">Commencez votre essai gratuit de sept jours sur allearsenglish.com avant l&#x27;application slash.</span> <span class="tsentence" data-sentence="8">Quand un ami partage des nouvelles passionnantes tu dis juste gentil ?</span> <span class="tsentence" data-sentence="9">Aujourd&#x27;hui, nous partageons trois manières naturelles chaleureuses de montrer que vous êtes heureux pour eux afin qu&#x27;ils se sentent entendus et la conversation continue.</span> <span class="tsentence" data-sentence="10">Aubrey, comment ça va aujourd&#x27;hui ?</span> <span class="tsentence" data-sentence="11">Je suis super Lindsay, comment allez-vous ?</span> <span class="tsentence" data-sentence="12">Excellent excellent.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="77.035" data-end="81.144" id="sentence-13">So Aubrey what&#x27;s the most fun thing that you did over the weekend?</span> <span class="sentence" data-start="81.144" data-end="83.261" id="sentence-14">What did you do this past weekend?</span> <span class="sentence" data-start="83.261" data-end="86.561" id="sentence-15">We had a big family party at my sister-in-law&#x27;s home.</span> <span class="sentence" data-start="86.561" data-end="95.838" id="sentence-16">They were celebrating something exciting that happened for their son and we had a big potluck kind of lunch and hung out there and it was really fun.</span> <span class="sentence" data-start="95.838" data-end="96.709" id="sentence-17">That&#x27;s so fun.</span> <span class="sentence" data-start="96.709" data-end="98.141" id="sentence-18">Oh my gosh sounds nice.</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="13">Aubrey 你周末做的最有趣的事情是什么?</span> <span class="tsentence" data-sentence="14">这周末你做了什么?</span> <span class="tsentence" data-sentence="15">我们在我嫂子家办了一个家庭派对</span> <span class="tsentence" data-sentence="16">他们为儿子庆祝了一件令人兴奋的事 我们一起吃了一大顿午餐 在那里玩得很开心</span> <span class="tsentence" data-sentence="17">这太有趣了。</span> <span class="tsentence" data-sentence="18">哦,我的天哪听起来不错。</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="13">それとも、あなたが週のかしらであって、なんの必要があるか。</span> <span class="tsentence" data-sentence="14">あなたがたは、この一週の間に、何をしたのか。</span> <span class="tsentence" data-sentence="15">われわれはわたしの妹である非常に大きな一族を持っていた。</span> <span class="tsentence" data-sentence="16">またその子を訓練するのは、もう事であって、われわれは、やかげがありとげが非常に悪く、また定められていた。</span> <span class="tsentence" data-sentence="17">それは、言うべきである。</span> <span class="tsentence" data-sentence="18">どうか、わたしの声によって、わが嘆きの声を聞かせてください。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="13">오브리 주말에 가장 재밌는 일이 뭐였어?</span> <span class="tsentence" data-sentence="14">지난 주말 뭘 했니?</span> <span class="tsentence" data-sentence="15">우리 사촌의 집에서 큰 가족 파티를 했습니다.</span> <span class="tsentence" data-sentence="16">그들은 아들을 위해 일어난 흥미진진한 일을 축하하고 있었습니다. 그리고 우리는 큰 점심을 먹었습니다.</span> <span class="tsentence" data-sentence="17">정말 재미있어요</span> <span class="tsentence" data-sentence="18">오, 신사님 잘 들어요.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="13">Also Aubrey, was ist das lustigste, was du am Wochenende gemacht hast?</span> <span class="tsentence" data-sentence="14">Was hast du am Wochenende gemacht?</span> <span class="tsentence" data-sentence="15">Wir hatten eine große Familienfeier bei meiner Schwägerin.</span> <span class="tsentence" data-sentence="16">Sie feierten etwas Spannendes, das für ihren Sohn passierte und wir hatten eine große Potluck Art Mittagessen und hing da draußen und es war wirklich lustig.</span> <span class="tsentence" data-sentence="17">Das ist so lustig.</span> <span class="tsentence" data-sentence="18">Oh, mein Gott, hört sich gut an.</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="13">Alors Aubrey, qu&#x27;est-ce que tu as fait de plus amusant pendant le week-end ?</span> <span class="tsentence" data-sentence="14">Qu&#x27;avez-vous fait ce week-end ?</span> <span class="tsentence" data-sentence="15">On a fait une grande fête de famille chez ma belle-sœur.</span> <span class="tsentence" data-sentence="16">Ils célébraient quelque chose d&#x27;excitant qui s&#x27;est passé pour leur fils et nous avons eu une grande potluck sorte de déjeuner et a traîné là-bas et c&#x27;était vraiment amusant.</span> <span class="tsentence" data-sentence="17">C&#x27;est tellement amusant.</span> <span class="tsentence" data-sentence="18">Oh mon Dieu, ça a l&#x27;air sympa.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="98.141" data-end="105.239" id="sentence-19">A lot of my husband&#x27;s family lives here in the Phoenix area so we&#x27;re able to see them pretty often so that&#x27;s nice.</span> <span class="sentence" data-start="105.239" data-end="117.566" id="sentence-20">That&#x27;s amazing good stuff good stuff together family time is always family and friend time is always good and I wonder if our listeners picked up on how I responded to your story and what did I say?</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="19">我丈夫的许多家人都住在凤凰城区 所以我们能经常见到他们 这样很好</span> <span class="tsentence" data-sentence="20">这是惊人的好东西 在一起好的好的东西 家庭时间总是家庭 和朋友时间总是好, 我想知道我们的听众是否 听到我如何回应 你的故事 我说了什么?</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="19">わたしの夫の一族は、ここに生きていても、固く住むことができないようにしている。そうすれば、きびしい怒りに会うことがわかるであろう。</span> <span class="tsentence" data-sentence="20">良い家の代金はいつも、一族の報酬であり、また友人であるのに、もしわたしが聞いているなら、あなたがたの話を聞いたり、わたしがどうしたことを話してくれるだろうか。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="19">제 남편의 가족들 중 많은 사람들이 피닉스 지역에 살고 있습니다. 그래서 우리는 그들을 자주 볼 수 있습니다.</span> <span class="tsentence" data-sentence="20">놀라운 좋은 것들 함께하는 좋은 것들 가족 시간은 항상 가족이고 친구 시간은 항상 좋고 우리 청중들이 당신의 이야기에 어떻게 반응했는지 알아냈는지 궁금합니다. 그리고 제가 뭐라고 했는지요?</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="19">Viele Familien meines Mannes wohnen hier in der Gegend von Phoenix, damit wir sie oft sehen können, also ist das schön.</span> <span class="tsentence" data-sentence="20">Das ist erstaunlich gutes Zeug gute Sachen zusammen Familienzeit ist immer Familie und Freund Zeit ist immer gut und ich frage mich, ob unsere Zuhörer hob auf, wie ich auf Ihre Geschichte reagiert und was habe ich gesagt?</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="19">Beaucoup de la famille de mon mari vit ici dans la région de Phoenix donc nous sommes en mesure de les voir assez souvent alors c&#x27;est sympa.</span> <span class="tsentence" data-sentence="20">C&#x27;est incroyable de bonnes choses bonnes choses ensemble temps de famille est toujours la famille et les amis temps est toujours bon et je me demande si nos auditeurs ont pris sur comment j&#x27;ai répondu à votre histoire et que ai-je dit?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="117.566" data-end="126.220" id="sentence-21">That&#x27;s so fun which is such a great way to respond to connect it&#x27;s very common I do this a lot I hear this a lot and it&#x27;s just so positive.</span> <span class="sentence" data-start="126.220" data-end="136.493" id="sentence-22">Oh it&#x27;s so true it&#x27;s so positive and you can use nice intonation and you can feel like you&#x27;re really supporting and connecting with the person telling a story right?</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="21">这是如此有趣,这是一个伟大的回应 连接的方式 这是非常常见的 我这样做很多 我听到这个 很多,它只是如此积极。</span> <span class="tsentence" data-sentence="22">哦,这是如此真实的 它是如此积极,你可以使用 良好的内涵 你可以觉得你 真的支持和连接 与讲故事的人的权利?</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="21">すなわち、このような大きな道について努力しているのは、わたしのために、このくじを引いて行くことによるのであって、これがためにくじをひくものである。これのくじは正しい人の忍耐であう。</span> <span class="tsentence" data-sentence="22">ああ、正しい弁明では、まことの悪い熱であろうに、あなたは、楽器の中に自らを忍んでも、正しくあって人の語ることを用いることができないのか。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="21">너무 재미있어요. 연결하는 데 반응하는 좋은 방법이죠. 아주 흔합니다. 저는 이것을 자주 합니다.</span> <span class="tsentence" data-sentence="22">정말 참이죠. 너무 긍정적이죠. 그리고 좋은 인토네이션을 사용할 수 있고, 이야기를 하는 사람과 정말로 지탱하고 연결되는 느낌을 받을 수 있습니다.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="21">Das ist so lustig, was eine so gute Art zu reagieren, um es zu verbinden ist sehr häufig Ich tue dies viel ich höre das viel und es ist nur so positiv.</span> <span class="tsentence" data-sentence="22">Oh, es ist so wahr, dass es so positiv ist und man schöne Intonation benutzen kann und man sich fühlt, als ob man wirklich unterstützt und mit der Person verbindet, die eine Geschichte erzählt, richtig?</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="21">C&#x27;est tellement amusant, ce qui est une excellente façon de répondre à la connexion c&#x27;est très fréquent je le fais beaucoup je l&#x27;entends beaucoup et c&#x27;était tellement positif.</span> <span class="tsentence" data-sentence="22">Oh, c&#x27;est tellement vrai que c&#x27;était si positif et vous pouvez utiliser l&#x27;intonation agréable et vous avez l&#x27;impression que vous soutenez vraiment la personne qui raconte une histoire ?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="136.493" data-end="145.147" id="sentence-23">Yeah this is really interesting because there are so many ways you could accidentally respond that are really not encouraging enough right?</span> <span class="sentence" data-start="145.147" data-end="152.867" id="sentence-24">If you just said like nice interesting yeah it either signals that you&#x27;re not listening or that you don&#x27;t really care right?</span> <span class="sentence" data-start="152.867" data-end="158.284" id="sentence-25">Whereas this is such a great way to connect to really respond in a really positive way.</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="23">是的,这真的很有趣,因为有这么多的方法 你可以不小心回应, 真的不是鼓励足够的权利吗?</span> <span class="tsentence" data-sentence="24">如果你只是说像一个不错的有趣 是啊,它要么信号 你没有听 或你真的不在乎对不对?</span> <span class="tsentence" data-sentence="25">虽然这是一个很好的方式 连接起来 真正地以非常积极的方式作出反应</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="23">このようにあなたがたは、たとい偽りが多くても、実に、正しくないことを知らないのか。</span> <span class="tsentence" data-sentence="24">また、もしあなたがたが、利子を手に入れたか、または正しい事を教えず、正しいことをするのでないなどと言っているのか。</span> <span class="tsentence" data-sentence="25">このような理由は、尊い道によって自ら誇るのである。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="23">네, 이건 정말 흥미롭습니다. 왜냐하면 실수로 반응할 수 있는 방법이 너무 많아서 충분히 격려가 되지 않기 때문입니다.</span> <span class="tsentence" data-sentence="24">그냥 예쁘게 흥미있는 예라고 하면 듣지 않거나 신경쓰지 않는다는 신호가 되겠죠?</span> <span class="tsentence" data-sentence="25">이것은 정말 긍정적인 반응을 보이기 위해 연결되는 좋은 방법입니다.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="23">Ja, das ist wirklich interessant, denn es gibt so viele Möglichkeiten, wie man versehentlich reagieren könnte, die wirklich nicht ermutigend genug richtig sind?</span> <span class="tsentence" data-sentence="24">Wenn Sie nur sagen, wie schön interessant yeah es entweder Signale, dass Sie nicht hören oder dass es Ihnen nicht wirklich wichtig ist richtig?</span> <span class="tsentence" data-sentence="25">Während dies eine so gute Möglichkeit ist, sich zu verbinden, um wirklich positiv zu reagieren.</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="23">Oui, c&#x27;est vraiment intéressant parce qu&#x27;il y a tant de façons que vous pourriez accidentellement répondre qui ne sont pas vraiment assez encourageants, n&#x27;est-ce pas ?</span> <span class="tsentence" data-sentence="24">Si vous venez de dire que c&#x27;est intéressant, ou bien ça indique que vous n&#x27;écoutez pas ou que vous ne vous souciez pas vraiment du bien ?</span> <span class="tsentence" data-sentence="25">Alors que c&#x27;est une excellente façon de se connecter pour vraiment répondre d&#x27;une manière vraiment positive.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="158.284" data-end="162.082" id="sentence-26">Yeah so much of connection is how we respond to people right?</span> <span class="sentence" data-start="162.082" data-end="168.121" id="sentence-27">Because in a way people take a chance when they share something about their personal lives right?</span> <span class="sentence" data-start="168.121" data-end="175.032" id="sentence-28">And how we respond really matters guys this is what we get into on this show is how to connect through English.</span> <span class="sentence" data-start="175.032" data-end="181.880" id="sentence-29">So if you love that idea then hit the follow button right here on the podcast or check us out over on YouTube.</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="26">是啊,这么多的连接 是我们如何对人的反应对不对?</span> <span class="tsentence" data-sentence="27">因为人们在分享个人生活时 就会冒这个险,对吧?</span> <span class="tsentence" data-sentence="28">我们如何应对 真正重要的是 男人,这就是我们在这个节目得到的 是如何通过英语连接。</span> <span class="tsentence" data-sentence="29">所以如果你喜欢这个想法, 那就按下播客的按键 或者在YouTube上检查我们。</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="26">ああ、あなたがたは、こんなにか圧迫されている。わたしたちは、どんなにか正しいことを、人々に語りすぎないのか。</span> <span class="tsentence" data-sentence="27">人が自分の命を分け与える時、これは正しいことによって、その命を取ることができるか。</span> <span class="tsentence" data-sentence="28">また、わたしたちが、どんなにして起った出来事を、どうして明らかにしようかと、ことではありませんか &quot;。</span> <span class="tsentence" data-sentence="29">しかし、もしあなたがたが愛を追い求めるなら、その人には、弁明か悪またはわたしたちの入獄にあたって、右にあり出発することになる。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="26">그래, 우리가 사람들에게 어떻게 반응하는지에 대한 연결이 너무 많죠?</span> <span class="tsentence" data-sentence="27">왜냐하면 어떤 식으로든 사람들은 자신의 개인적인 삶에 대해 공유할 때 기회를 잡기 때문입니다.</span> <span class="tsentence" data-sentence="28">그리고 우리가 어떻게 반응하는지는 정말 중요합니다. 이 쇼에서 우리가 다루는 것은 영어를 통해 연결되는 방법입니다.</span> <span class="tsentence" data-sentence="29">여러분이 이 아이디어를 좋아한다면, 포드캐스트에 있는 다음 버튼을 누르세요. 또는 유튜브에서 우리를 확인하세요.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="26">Ja, so viel von Verbindung ist, wie wir auf Menschen reagieren richtig?</span> <span class="tsentence" data-sentence="27">Weil Menschen in gewisser Weise ein Risiko eingehen, wenn sie etwas über ihr persönliches Leben teilen, richtig?</span> <span class="tsentence" data-sentence="28">Und wie wir reagieren, ist wirklich wichtig, Jungs das ist, was wir in dieser Show bekommen, ist, wie man sich durch Englisch verbindet.</span> <span class="tsentence" data-sentence="29">Also, wenn Sie diese Idee lieben, dann drücken Sie den folgenden Knopf hier auf dem Podcast oder überprüfen Sie uns auf YouTube.</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="26">Oui, c&#x27;est la façon dont nous répondons aux gens ?</span> <span class="tsentence" data-sentence="27">Parce que d&#x27;une certaine manière les gens prennent un risque quand ils partagent quelque chose sur leur vie personnelle droite?</span> <span class="tsentence" data-sentence="28">Et la façon dont nous répondons compte vraiment les gars c&#x27;est ce que nous obtenons dans cette émission est comment se connecter à travers l&#x27;anglais.</span> <span class="tsentence" data-sentence="29">Donc, si vous aimez cette idée puis appuyez sur le bouton suivant ici sur le podcast ou consultez-nous sur YouTube.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="181.880" data-end="189.040" id="sentence-30">Aubrey we are on video today so if you want to learn that way guys watch us on YouTube and hit subscribe all right?</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="30">Aubrey 我们今天在视频上 所以如果你想学习这样的方式 男生在YouTube上看我们 并点击订阅者好吗?</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="30">あなたがたは、きょう、準備をさせているのだから、自分たちの生活をよく学んだはずではないか。また、すべての正しい道を示して、正しい境を守ることができるか。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="30">오브리 오늘 영상을 보고 싶으면 유튜브에서 보고 구독을 클릭하세요</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="30">Aubrey wir sind auf Video heute also, wenn Sie lernen wollen, so Jungs beobachten uns auf YouTube und Hit abonnieren in Ordnung?</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="30">Aubrey nous sommes sur la vidéo aujourd&#x27;hui donc si vous voulez apprendre cette façon les gars nous regarder sur YouTube et frapper s&#x27;abonner d&#x27;accord?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="189.040" data-end="209.507" id="sentence-31">Yes exactly all right let&#x27;s dive in so we first have this we&#x27;re gonna share several really great ways to respond positively like this the first one is this that&#x27;s so fun or how fun right it&#x27;s just a quick warm reaction when someone tells you about a plan or an activity news something fun that they did this is the best way to respond.</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="31">是的,我们潜入水里吧 所以我们首先要分享一些非常伟大的方法 来做出正面的反应 比如说第一个很好玩的就是这个 或者说它是多么有趣的权利 当有人告诉你一个计划或者活动新闻时</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="31">われわれは初めのすべての正しいことについて、まずこの大きな道を用いているのだから、第一の道を行ってしまおうと思っています。またこの人が正しい道を知ろうとするのです。あるいはそのときに &quot; この人は正しい &quot; と言って、正しいかどうかを知りますべきか。またはこれに反対することがありません。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="31">예, 정확히 괜찮습니다. 먼저 들어가 봅시다. 우리는 이렇게 긍정적인 반응을 보이는 몇 가지 좋은 방법을 공유할 것입니다. 첫번째는 매우 재미있거나 얼마나 재미있는지입니다. 누군가 당신에게 계획이나 활동 소식에 대해 이야기 할 때 따뜻한 반응입니다.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="31">Ja, genau in Ordnung lassen Sie uns eintauchen, also haben wir zuerst diese wir werden mehrere wirklich tolle Möglichkeiten, positiv zu reagieren wie dies der erste ist dies, das so Spaß macht oder wie Spaß richtig ist es nur eine schnelle warme Reaktion, wenn jemand Ihnen über einen Plan oder eine Aktivität Nachricht erzählt etwas Spaß, dass sie getan haben, ist die beste Art und Weise zu reagieren.</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="31">Oui exactement tout droit plongeons dans donc nous avons d&#x27;abord cela nous allons partager plusieurs très grandes façons de répondre positivement comme celui-ci le premier est ce qui est si amusant ou à quel point amusant bien c&#x27;est juste une réaction chaude rapide quand quelqu&#x27;un vous parle d&#x27;un plan ou d&#x27;une activité nouvelles quelque chose de amusant qu&#x27;ils ont fait est la meilleure façon de répondre.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="209.507" data-end="215.189" id="sentence-32">Yeah so for example we&#x27;re taking a cooking class on Saturday and you might say that&#x27;s so fun.</span> <span class="sentence" data-start="215.189" data-end="218.915" id="sentence-33">Again we&#x27;re teaching this is all about the dyads today right?</span> <span class="sentence" data-start="218.915" data-end="223.192" id="sentence-34">We&#x27;re not saying that we would say that about our own statement right?</span> <span class="sentence" data-start="223.192" data-end="228.324" id="sentence-35">It&#x27;s a response exactly so what if I said oh my sister is visiting for the holidays.</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="32">比如说,我们星期六要上烹饪课 你也许会说那很有趣</span> <span class="tsentence" data-sentence="33">再说一遍,今天我们教这都是关于Dyads的,对吗?</span> <span class="tsentence" data-sentence="34">我们不是说我们会说 关于我们自己的声明,对不对?</span> <span class="tsentence" data-sentence="35">如果我说,哦,我妹妹要来度假</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="32">このように、あなたがたは暴行を示した日ごとに、わたしたちは怠惰な生活をしていることが必要だと言ったのである。</span> <span class="tsentence" data-sentence="33">わたしたちはまた、今日まで正しい教を用いるであろうか。</span> <span class="tsentence" data-sentence="34">わたしたちは、自分の正しいことを考えているのだと、言ってはいない。</span> <span class="tsentence" data-sentence="35">わたしがもし言ったということについて、&quot; どうぞ、わたしの妹が、聖所のために報酬を受けるように &quot; と言っても、</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="32">예, 예를 들어 우리는 토요일에 요리 수업을 듣습니다. 그렇게 재미있다고 말할 수도 있습니다.</span> <span class="tsentence" data-sentence="33">다시 말해서, 오늘 우리가 가르치는 것은 다이아드에 관한 것입니다.</span> <span class="tsentence" data-sentence="34">우리는 우리 자신의 진술에 대해 그렇게 말할 것이라고 말하지 않습니다, 맞습니까?</span> <span class="tsentence" data-sentence="35">제 여동생이 휴가로 방문한다고 하면 어떨까요?</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="32">Ja, zum Beispiel machen wir am Samstag einen Kochkurs und du könntest sagen, dass das so lustig ist.</span> <span class="tsentence" data-sentence="33">Wir lehren wieder, dass es heute nur um die Dyads geht, richtig?</span> <span class="tsentence" data-sentence="34">Wir sagen nicht, dass wir das über unsere eigene Aussage richtig sagen würden?</span> <span class="tsentence" data-sentence="35">Es ist eine Antwort genau so, was, wenn ich sage oh meine Schwester ist für die Feiertage zu besuchen.</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="32">Par exemple, on va faire un cours de cuisine samedi et tu pourrais dire que c&#x27;est si amusant.</span> <span class="tsentence" data-sentence="33">Encore une fois, on apprend que c&#x27;est à propos des dyades aujourd&#x27;hui, non ?</span> <span class="tsentence" data-sentence="34">On ne dit pas qu&#x27;on dirait ça à propos de notre propre déclaration ?</span> <span class="tsentence" data-sentence="35">C&#x27;est une réponse exactement ainsi que si je disais oh ma sœur est en visite pour les vacances.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="228.324" data-end="234.311" id="sentence-36">How fun right I&#x27;m responding to you I just want to make sure that&#x27;s super clear for our listeners.</span> <span class="sentence" data-start="234.311" data-end="237.000" id="sentence-37">Any nuance that we need to know here Aubrey?</span> <span class="sentence" data-start="237.000" data-end="247.630" id="sentence-38">Well keep in mind of course fun is very different from funny right if you say oh that&#x27;s so funny that means it made you laugh you know you this wouldn&#x27;t be appropriate right?</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="36">我对你的反应多么有趣 我只想确保 听者们都清楚</span> <span class="tsentence" data-sentence="37">奥布里这里有什么我们需要知道的细微差别吗?</span> <span class="tsentence" data-sentence="38">当然要记住,乐趣和滑稽权利是完全不同的 如果你说哦那太好笑了 意思是让你笑了 你知道这样不对吗?</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="36">わたしは、あなたに対して正しい生活をし、わたしたちの聞いていることを、寛容を示してもらいたい。</span> <span class="tsentence" data-sentence="37">わたしたちには、ここの模範があるか知らせてくれる。</span> <span class="tsentence" data-sentence="38">あなたは、自分自身の正しいことを守って、正しい自も捨ててはならないと言っても、動くことがないように、あなた自身が欺いていることを知らぬようにするのか。このようなことを正しく知っては、正しくないことではないか。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="36">얼마나 재미있지? 내가 당신에게 응답하고 있는 건... 우리 청중들에게 아주 분명해졌는지 확인하고 싶어요.</span> <span class="tsentence" data-sentence="37">아우브리, 우리가 알아야 할 뉘앙스?</span> <span class="tsentence" data-sentence="38">물론 재미는 재밌는 것과 매우 다르다는 것을 기억하세요. 만약 여러분이 &quot;오, 그게 너무 재밌는 것&quot;이라고 한다면, 그것은 여러분을 웃게 만들었을 겁니다.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="36">Wie lustig richtig ich auf dich reagiere, ich will nur sichergehen, dass das für unsere Zuhörer super klar ist.</span> <span class="tsentence" data-sentence="37">Irgendwelche Nuancen, die wir hier kennen müssen Aubrey?</span> <span class="tsentence" data-sentence="38">Nun, denken Sie daran, natürlich Spaß ist sehr anders als lustig richtig, wenn Sie sagen, oh das ist so lustig, dass es bedeutet, dass Sie lachen Sie wissen, dass dies nicht richtig wäre?</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="36">Comme je suis drôle de te répondre, je veux juste m&#x27;assurer que ce soit très clair pour nos auditeurs.</span> <span class="tsentence" data-sentence="37">Une nuance qu&#x27;on doit connaître ici Aubrey ?</span> <span class="tsentence" data-sentence="38">Bien, gardez à l&#x27;esprit bien sûr le plaisir est très différent de drôle droit si vous dites oh c&#x27;est tellement drôle que cela signifie que ça vous a fait rire vous savez que ce ne serait pas approprié non ?</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="247.630" data-end="264.248" id="sentence-39">I know Michelle often says I feel funny this is it&#x27;s funny but just when you&#x27;re responding to like something something someone is excited about yes we wouldn&#x27;t want to accidentally say that because it would sort of seem like you&#x27;re mocking that they&#x27;re excited about that.</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="39">我知道米歇尔经常说我觉得好笑... ...这很有趣...</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="39">わたしは知らずに、こう言うのではない。それは、あなたがたが、だれにも負担をかけようと思うとき、準備ができないことをせず、人の模範にされていることを、わたしたちに知らせてもらいたいからである。彼らはあなたがたの論議を受けるに至るまい。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="39">미셸은 종종 제가 웃음을 느낀다고 말합니다. 이건 웃기죠. 하지만 여러분이 어떤 것에 대해 반응할 때, 누군가 흥분되는 것 처럼요. 우리는 우연히 그런 말을 하고 싶지 않습니다. 왜냐하면 여러분은 그들이 그것에 대해 흥분한다는 것을 농담하는 것처럼 보일 것입니다.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="39">Ich weiß, Michelle sagt oft, ich fühle mich lustig das ist es lustig aber nur, wenn Sie reagieren wie etwas jemand aufgeregt ist über ja wir würden nicht aus Versehen sagen wollen, dass, weil es irgendwie scheinen würde, als würden Sie verspotten, dass sie begeistert darüber sind.</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="39">Je sais que Michelle dit souvent que je me sens drôle, c&#x27;est drôle, mais juste quand tu réponds à quelque chose que quelqu&#x27;un est excité par oui, nous ne voudrions pas dire accidentellement cela parce qu&#x27;il semblerait que tu te moques qu&#x27;ils soient excités par ça.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="264.248" data-end="276.711" id="sentence-40">Exactly exactly be careful there we can do another follow-up episode on fun versus funny if you all want right we can definitely revisit that on the show so hit the follow button we may come Alright good.</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="40">如果你们都想对的话 我们可以在节目上重新讨论 所以按下后续按钮,我们可能会来很好。</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="40">そこで、わたしたちは目標をたくて、もしかの航行をかけなければならないのだから、正しい生活をしてみたいと思う。それは、あなたがたが、いつだけになって良いかどうかを示すことになるためである。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="40">정확히 정확하게 조심하세요 우리는 재미와 재미에 대한 또 다른 후속 에피소드를 할 수 있습니다 당신이 원하는 경우 우리가 확실히 쇼에서 그것을 다시 볼 수 있습니다 그래서 다음 버튼을 누르면 우리는 잘 될 수 있습니다.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="40">Genau genau dort vorsichtig sein können wir eine weitere Folge auf Spaß versus lustig, wenn Sie alle richtig wollen, können wir auf jeden Fall wieder besuchen, dass in der Show so drücken Sie den folgenden Knopf können wir kommen gut.</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="40">Exactement être prudent là-bas nous pouvons faire un autre épisode de suivi sur le plaisir contre drôle si vous voulez tous bien nous pouvons certainement revisiter que sur le spectacle donc appuyez sur le bouton suivant nous pouvons venir Très bien.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="276.711" data-end="297.117" id="sentence-41">We have a second one here which is that sounds like a blast and this is similar right very positive but a little more extreme right so you probably wouldn&#x27;t want to use this for something that&#x27;s pretty chill if you&#x27;re like oh I&#x27;m gonna go to the movies with my friend this would be able to extreme to be like that sounds like a blast.</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="41">我们这里有一个第二个, 听起来像一个爆炸, 这是相似的右 是非常积极的,但有点极端的右 这样你可能不会想用这个 来做一些非常寒冷的东西 如果你喜欢哦 我要和我的朋友去看电影...</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="41">わたしたちには、ラッパのような警告をいうると同時に、ここに二つの霊があります。しかし、この最も正しいことを言うことについては、なんの役にも立たないし、ということで、忍耐することができるのです。もしこの言葉をわたしの友と同じようにして、この友に加わりましょう &quot;。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="41">우리는 여기 두 번째 하나를 가지고 있습니다. 그것은 폭발처럼 들립니다. 이것은 비슷한 오른쪽입니다. 매우 긍정적이지만 조금 더 극단적인 오른쪽에 있습니다. 그래서 당신은 아마도 이것을 꽤 냉정한 것에 사용하기를 원하지 않을 것입니다.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="41">Wir haben ein zweites hier, das klingt wie eine Explosion und das ist ähnlich richtig sehr positiv, aber ein wenig extremer rechts, so dass Sie wahrscheinlich nicht wollen, um dies für etwas verwenden, das ziemlich chill, wenn Sie sind wie oh Ich werde ins Kino gehen mit meinem Freund wäre dies in der Lage, extrem zu sein, wie das klingt nach einer Explosion.</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="41">On a un deuxième ici qui ressemble à une explosion et c&#x27;est similaire très positif mais un peu plus extrême droite donc vous ne voudriez probablement pas utiliser ça pour quelque chose qui est assez cool si vous êtes comme oh je vais aller au cinéma avec mon ami cela pourrait être extrême comme ça sonne comme une explosion.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="297.117" data-end="307.931" id="sentence-42">Right a little too extreme has to be something that really sounds like fun right so a road trip with your college friends that sounds like a blast so here that would be perfect.</span> <span class="sentence" data-start="307.931" data-end="316.728" id="sentence-43">Here you could use that to respond or you could just say is that what you&#x27;re doing that sounds like a blast right that sounds like a lot of fun.</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="42">有点太极端了 一定是一些听起来真的很有趣的东西 所以和你的大学朋友一起旅行 听起来像一场爆炸 这样就完美了</span> <span class="tsentence" data-sentence="43">在这里你可以用它来回应 或者你只要说 你正在做的事情听起来像一个爆炸性右侧 听起来很有趣。</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="42">少しの答もないのに、どうか、あなたの友だちと同じように、ここで歩いているあなたの友にむかって、告訴の言葉をいだかせるように。</span> <span class="tsentence" data-sentence="43">ここで、あなたの話すことができると、正しい人の語るところに似ていることがある。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="42">조금 지나치게 극단적인 것은 정말 재밌는 것 같아야 합니다. 그래서 대학 친구들과 함께 하는 여행은 엄청난 것 같아서, 여기면 완벽할 것입니다.</span> <span class="tsentence" data-sentence="43">여기서 여러분은 그것을 답하기 위해 사용할 수도 있고, 아니면 여러분이 하는 일이 아주 재미있게 들리는 것처럼 들릴 수도 있습니다.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="42">Richtig ein wenig zu extrem muss etwas sein, das wirklich nach Spaß klingt richtig, also ein Roadtrip mit Ihren College-Freunden, die wie eine Explosion klingt, so hier, dass perfekt wäre.</span> <span class="tsentence" data-sentence="43">Hier könnten Sie das benutzen, um zu antworten oder einfach nur sagen, dass das, was Sie tun, wie eine Explosion rechts klingt, die nach viel Spaß klingt.</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="42">Juste un peu trop extrême doit être quelque chose qui semble vraiment amusant, donc un voyage sur route avec vos amis d&#x27;université qui ressemble à une explosion alors ici qui serait parfait.</span> <span class="tsentence" data-sentence="43">Ici, vous pourriez utiliser ça pour répondre ou vous pourriez juste dire que ce que vous faites cela sonne comme un droit d&#x27;explosion qui semble beaucoup de plaisir.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="316.728" data-end="347.459" id="sentence-44">You&#x27;re talking you&#x27;re going to Europe you&#x27;re going to Disneyland something big like that oh that sounds like a blast right it needs to be something that&#x27;s a little bigger a little above the average activity right of course you could use this sarcastically right I had to take the IELTS exam on Saturday that sounds like a blast right yes we do that a lot right when someone&#x27;s sharing something they don&#x27;t want to do they&#x27;re dreading this is a great sarcastic phrase to say yeah that sounds like a blast.</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="44">你在说你要去欧洲 你要去迪斯尼乐园 类似那个哦这样的大东西 听起来像一个爆炸性的权利 它需要是一个比一般活动 更大一点的东西 当然你可以使用这个讽刺性的权利 我不得不在星期六参加IELTS考试</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="44">あなたがたは、わたしたちが語ることを証明しているので、それを解くことを知らない動物のように、堅く言うのではない。すなわち、小さいことを言うときごとに、&quot; この忍耐は正しい &quot; と言って、正しい証言することを、わたしが迷わしてみた時、あなたがたについて誇ることができないからである。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="44">당신은 유럽에 가고 있습니다. 당신은 디즈니랜드에 갈 것입니다. 그런 큰 무언가가 오, 그것은 폭발처럼 들립니다. 그것은 평균 활동보다 조금 더 큰 것이어야합니다. 물론 당신은 이 조롱을 사용할 수 있습니다.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="44">Du redest, du gehst nach Europa, du fährst nach Disneyland so etwas Großes wie das oh das klingt wie eine Explosion richtig es muss etwas sein, das ein wenig größer ist als die durchschnittliche Aktivität Recht natürlich könnte man diese sarkastisch richtig Ich musste die IELTS-Prüfung am Samstag nehmen, die wie eine Sprengung richtig klingt ja wir tun das viel richtig, wenn jemand etwas teilt, das sie nicht tun wollen, sie fürchten, dass dies eine große sarkatische Phrase ist, um zu sagen, ja, das klingt nach einer Explosion.</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="44">Vous parlez que vous allez en Europe, vous allez à Disneyland quelque chose de grand comme ça oh qui sonne comme une explosion droite il doit être quelque chose qui est un peu plus grand un peu au-dessus de l&#x27;activité moyenne droite bien sûr vous pouvez utiliser cette droite sarcastique j&#x27;ai dû passer l&#x27;examen IELTS samedi qui ressemble à une explosion droit oui nous faisons cela beaucoup bien quand quelqu&#x27;un partage quelque chose qu&#x27;ils ne veulent pas faire ils redoutent c&#x27;est une bonne phrase sarcastique pour dire oui qui sonnent comme une bombe.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="347.459" data-end="353.752" id="sentence-45">Yes I mean for me it was a total blast having a newborn on a 12 hour flight it was just a blast Aubrey.</span> <span class="sentence" data-start="353.752" data-end="365.910" id="sentence-46">Yeah I have a feeling when you were telling people that you were going to take a newborn on a flight you may have gotten this response people are like wow that sounds like a blast have fun with that.</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="45">我是说对我来说,在12小时的飞行中 生一个新生儿是个大爆炸 只是Aubrey的爆炸</span> <span class="tsentence" data-sentence="46">是啊,我有种感觉 当你告诉人们 你会在飞机上带一个新生儿 你可能会得到这样的回应 人们就像哇 听起来像一个爆炸的乐趣。</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="45">わたしは、新しい霊が新しいから起ったのである。それは、今になってから新しい風であった。</span> <span class="tsentence" data-sentence="46">あなたがたが民に生れて行こうとするのは、新しい国を取るためであったのを、わたしが知られている。彼らは生ける者のように驚いて、衣を脱がせるようなものである。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="45">12시간의 비행에서 신생아를 낳는 것은 정말 대단한 일이었습니다. 오브리였죠.</span> <span class="tsentence" data-sentence="46">네, 당신이 신생아를 비행기로 데려갈 예정이라고 사람들에게 말했을 때 이런 반응이 들었을지도 모릅니다. 사람들은 &quot;와우&quot;라고 말합니다.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="45">Ja, ich meine für mich war es eine totale Explosion mit einem Neugeborenen auf einem 12-stündigen Flug, es war nur eine Explosion Aubrey.</span> <span class="tsentence" data-sentence="46">Ja, ich habe das Gefühl, als du den Leuten erzählt hast, dass du ein Neugeborenes auf einem Flug nehmen wolltest, hast du vielleicht diese Antwort bekommen, die Leute sind wie wow, das klingt wie eine Explosion, die Spaß damit hat.</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="45">Oui, pour moi c&#x27;était une explosion totale d&#x27;avoir un nouveau-né sur un vol de 12 heures c&#x27;est juste une explosion Aubrey.</span> <span class="tsentence" data-sentence="46">Oui, j&#x27;ai l&#x27;impression que quand tu disais aux gens que tu allais prendre un nouveau-né sur un vol, tu as peut-être obtenu cette réponse les gens sont comme wow qui ressemble à une explosion s&#x27;amusent avec ça.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="365.910" data-end="374.585" id="sentence-47">Oh yeah especially when he&#x27;s not quite a newborn he&#x27;s eight months so he wants to you know move around and touch everything and do everything.</span> <span class="sentence" data-start="374.585" data-end="377.090" id="sentence-48">He doesn&#x27;t want to be confined to a seat.</span> <span class="sentence" data-start="377.090" data-end="377.579" id="sentence-49">Exactly.</span> <span class="sentence" data-start="377.579" data-end="379.229" id="sentence-50">Or how long was the flight?</span> <span class="sentence" data-start="379.229" data-end="390.165" id="sentence-51">Long one of them was I think nine or ten hours and then the other was three or four we went to Montreal and kind of diverted in the wrong direction I don&#x27;t know it was a long day.</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="47">哦,是的,特别是当他不是 相当一个新生儿 他八个月 所以他想你知道 移动周围和触摸一切 并做一切。</span> <span class="tsentence" data-sentence="48">他不想被困在座位上</span> <span class="tsentence" data-sentence="49">没错</span> <span class="tsentence" data-sentence="50">或者飞行多久了?</span> <span class="tsentence" data-sentence="51">长一个是我想的九到十个小时, 然后另一个是三或四个小时 我们去了蒙特利尔, 有点偏向错误的方向 我不知道这是很长一天。</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="47">あなたがたは、よく知っているとおり、新しいか月に八か月のあいだ、自分にもって行うことを許していなさい。そうすれば、神はすべてのものに手を触れて、何かされるであろう。</span> <span class="tsentence" data-sentence="48">彼は、座について込まない。</span> <span class="tsentence" data-sentence="49">キナンをノンにしなさい。</span> <span class="tsentence" data-sentence="50">いつまで追われるのか。</span> <span class="tsentence" data-sentence="51">&quot; わたしは、彼らのうちのひとりが九時か十度も、あるいは四時ごろであったと考えていたのか、ほかの人のためには、どこへでもはいって行って、さまざまの悪い働きをしているのか知らない。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="47">아뇨, 특히 신생이 아니기 때문에 8개월이 됐어요. 그래서 다 움직이고 다 만지고 다 하고 싶어해요.</span> <span class="tsentence" data-sentence="48">그는 좌석에 갇히고 싶지 않습니다.</span> <span class="tsentence" data-sentence="49">- 맞아요</span> <span class="tsentence" data-sentence="50">비행시간은 얼마였죠?</span> <span class="tsentence" data-sentence="51">그 중 하나는 9~10시간이었는데 다른 하나는 3~4시간이었죠. 몬트리올로 갔다가 잘못된 방향으로 방향을 돌렸습니다.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="47">Oh ja, besonders wenn er nicht ganz neugeboren ist, ist er acht Monate alt, also will er wissen, dass er sich bewegt und alles anfasst und alles tut.</span> <span class="tsentence" data-sentence="48">Er will nicht auf einen Platz beschränkt werden.</span> <span class="tsentence" data-sentence="49">Genau.</span> <span class="tsentence" data-sentence="50">Oder wie lange war der Flug?</span> <span class="tsentence" data-sentence="51">Lange war einer von ihnen, ich denke, neun oder zehn Stunden und dann war die andere drei oder vier gingen wir nach Montreal und irgendwie in die falsche Richtung umgeleitet Ich weiß nicht, dass es ein langer Tag war.</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="47">Surtout quand il n&#x27;est pas tout à fait nouveau-né, il a huit mois. Il veut que tu saches bouger et toucher tout et tout faire.</span> <span class="tsentence" data-sentence="48">Il ne veut pas se limiter à un siège.</span> <span class="tsentence" data-sentence="49">Exactement.</span> <span class="tsentence" data-sentence="50">Ou combien de temps a duré le vol ?</span> <span class="tsentence" data-sentence="51">Longtemps l&#x27;un d&#x27;eux était neuf ou dix heures et puis l&#x27;autre trois ou quatre nous sommes allés à Montréal et un peu détournés dans la mauvaise direction je ne sais pas que c&#x27;était une longue journée.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="390.165" data-end="395.908" id="sentence-52">It was even more extreme than expected yeah that&#x27;s so tricky yeah does not sound like a blast.</span> <span class="sentence" data-start="395.908" data-end="410.387" id="sentence-53">Yeah so we&#x27;re just showing you guys I mean in American English we&#x27;re very sarcastic right and so you can use it in that direction but today we&#x27;re really focusing more on the positive response anything else we need to know about this one.</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="52">它甚至比预期的更极端 是啊,那是如此棘手 耶,听起来不像一个爆炸。</span> <span class="tsentence" data-sentence="53">是啊,所以我们只是向你们展示 我说的美国英语 我们是非常讽刺性的权利, 所以你可以使用它 在那个方向上 但是今天我们真正 专注于积极的反应</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="52">今はあなたがたが、そうした度を過ごしたのでないので、それは、火の音のような騒いでいる。</span> <span class="tsentence" data-sentence="53">わたしたちは、あなたがたが、エンゲデの中で、この準備をつくしてくれたことを、はっきり示しているのです。しかし、この日、わたしたちが、きょう、あなたがたの記憶を知り望んでいてもらいたいと思うところであります。その証明は、何もかっていますまい。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="52">예상보다 더 극단적이었어 그래, 너무 까다롭네</span> <span class="tsentence" data-sentence="53">그래서 우리는 단지 여러분께 보여드리고자 합니다. 미국 영어로 말하자면, 우리는 매우 조롱한 말이에요. 그래서 여러분은 그 방향으로 사용할 수 있습니다. 하지만 오늘 우리는 긍정적인 반응에 더 집중하고 있습니다. 이 문제에 대해 우리가 알아야 할 다른 모든 것들.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="52">Es war noch extremer als erwartet, ja, das ist so knifflig yeah klingt nicht wie eine Explosion.</span> <span class="tsentence" data-sentence="53">Ja, also zeigen wir euch nur, dass ich auf amerikanischem Englisch meine, dass wir sehr sarkastisch richtig sind und ihr es in diese Richtung benutzen könnt, aber heute konzentrieren wir uns mehr auf die positive Antwort, was wir sonst noch über diese wissen müssen.</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="52">C&#x27;était encore plus extrême que prévu ouais qui est si difficile ouais ne sonne pas comme une explosion.</span> <span class="tsentence" data-sentence="53">Oui, donc on vous montre en anglais américain qu&#x27;on est très sarcastiques et que vous pouvez l&#x27;utiliser dans cette direction, mais aujourd&#x27;hui nous nous concentrons davantage sur la réponse positive à tout ce que nous avons besoin de savoir sur celle-ci.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="410.387" data-end="439.774" id="sentence-54">Yeah I think for all of these that we&#x27;re going to share today you could use them sarcastically even that&#x27;s so fun as well right if someone&#x27;s like oh I wrecked my car today you&#x27;re like oh fun we often will respond that way so we use sarcasm often saying things that seem like they would be positive when something went really badly but the intonation is important right you&#x27;ll notice with these examples we&#x27;re really having that sing songy sarcastic intonation in our voice as well.</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="54">我想,对于我们今天将要分享的所有这些, 你可以利用它们讽刺性地说 即使这样也很有趣 如果有人像哦我今天毁了我的车 你就像哦 我们经常会用这种方式回应</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="54">わたしたちは、あなたがたが、きょう、これらのすべての言葉を明らかにしてくれると思っている。しかし、もしかしようと言うのなら、わたしは、だれかの証明があなたがたに対して正しいことを述べずにまいりたくないことで、あなたがたがわたしたちの耳について語ることが当然だとは、正しい述べられるからである。</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="54">예, 제가 오늘 공유할 이 모든 것들에 대해 여러분은 그것을 조롱적으로 사용할 수 있을 것 같습니다. 심지어 그것은 너무 재미있죠. 만약 누군가가 &quot;오, 오늘 내 차를 망쳤어요&quot;라고 한다면, 당신은 &quot;오&quot;, &quot;오&quot;라고 말할 것입니다. 우리는 종종 그런 식으로 반응합니다. 그래서 우리는 조롱을 사용합니다. 종종 우리가 뭔가 정말 나쁜 일이 일어났을 때 긍정적인 것처럼 보이는 것을 말하는 것을 말합니다. 하지만 음색은 중요합니다. 이런 예제들은 우리가 실제로 우리 목소리에 노래하는 풍요로운 조롱적인 음색을 가지고 있다는 것을 알 수 있습니다.</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="54">Ja, ich denke für all dies, dass wir heute teilen Sie könnten sie sarkastisch auch das ist so lustig als gut richtig, wenn jemand wie oh Ich zerstörte mein Auto heute sind Sie wie ach Spaß werden wir oft auf diese Weise reagieren, so verwenden wir Sarkasmus oft sagen Dinge, die scheinen, als wären sie positiv, wenn etwas wirklich schlecht ging, aber die Intonation ist wichtig Recht werden Sie mit diesen Beispielen bemerken, wir wirklich haben, dass singen songy Sarkastische Intonierung in unserer Stimme als gut.</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="54">Oui, je pense que pour tous ces trucs que nous allons partager aujourd&#x27;hui vous pourriez les utiliser sarcastiquement même si c&#x27;est aussi amusant si quelqu&#x27;un est comme oh j&#x27;ai détruit ma voiture aujourd&#x27; hui vous êtes comme oah fun nous répondrons souvent de cette façon donc nous utilisons le sarcasme souvent dire des choses qui semblent être positives quand quelque chose s&#x27;est vraiment mal passé mais l&#x27;intonation est importante à droite vous remarquerez avec ces exemples nous avons vraiment cette intonation sarmastique chantante dans notre voix aussi bien.</span></div></div>
+<div class="paragraph"><div class="original"><span class="sentence" data-start="439.774" data-end="945.640" id="sentence-55">Oh that&#x27;s so fun right exactly it matters the intonation matters with sarcasm or not sarcasm right it should be a little bit different very different in your delivery yes okay Aubrey we have a couple more options for our listeners for that response what will be the first one the next one yeah the next one is how cool I say this sometimes you know if someone&#x27;s like oh I just got back from Paris for example I might be like oh how cool how was it yeah yeah I like that one it feels a little different a little creative I like using how how something right how awesome how cool so for example yeah so let me I just booked my flight for Florida I&#x27;m going with a few friends oh how cool yes right and you&#x27;re right there are a lot of we could say how awesome how fun there&#x27;s a lot of how exciting words you could add after the how mm-hmm yes how exciting yep and then in line with similar to what we taught at the top of the show we could say that&#x27;s something like that&#x27;s awesome right that&#x27;s awesome that&#x27;s awesome this is interest so first let&#x27;s share that one that&#x27;s awesome I might say I just started making earrings that&#x27;s awesome yes Michelle started making earrings and it&#x27;s kind of given me the bug I&#x27;m like I sort of want to like look into it and figure that I think my kids would love that my daughters especially I like that idea crafting something right it&#x27;s good for you it can calm the mind and give you something to work on with your hands I love it I love it but this is interesting because with that there are other words you could use you know that&#x27;s fantastic that&#x27;s so fun but I wouldn&#x27;t say that&#x27;s cool it&#x27;s interesting because that it&#x27;s it is diluting it sort of a sort of down maybe like oh that&#x27;s cool it doesn&#x27;t seem like you can be super excited about that&#x27;s cool it sounds much more low-key too neutral too low-key too unenthusiastic if you want to use cool like we said T how cool right or I just said very cool when you told me that Michelle is making earrings right very cool very cool but that&#x27;s cool very cool that&#x27;s cool can be very meh right that&#x27;s cool this is really interesting how depending on that little word it really changes the tone yeah that&#x27;s cool is almost like that&#x27;s okay like you know as a response like that&#x27;s good or that&#x27;s acceptable too flat yeah or or even dismissing someone if they made a mistake like I&#x27;m so sorry I forgot to bring this oh that&#x27;s cool and make up for it fun as well right it sounds like that&#x27;s fun because it would be strange to be like oh that&#x27;s fun what that&#x27;s weird it&#x27;s meant often with that&#x27;s it is meant to be a little more chill and a little flatter yeah wow okay there&#x27;s some real nuance here let&#x27;s get into a role play and if our listeners have questions they can always ask them in YouTube right we are friends catching up about our plans here I&#x27;ll start us out what are you up to this weekend I&#x27;m hosting a little gingerbread house party on Saturday oh that&#x27;s so fun it gets messy but everyone loves it what about you I&#x27;m going ice skating downtown with some old friends from college that sounds like a blast yeah I hope so I haven&#x27;t skated in years and I&#x27;m finally taking a Monday off mmm a long weekend how cool thanks I&#x27;ll send you photos yes please especially if anyone falls don&#x27;t go help them take a photo when&#x27;s the last time you went ice skating it&#x27;s been a while I think back in Boston there was a the Boston Common had a nice ice skating pond they would set up in the around the holiday season so did that did you ever skate at Rockefeller Center when you lived in yes and I think that&#x27;s the last time I went skating was at Rockefeller Center Christmas time in like 2009 a while ago well it sounds like a good memory often no I don&#x27;t either my ankles are too weak they&#x27;re always flopping to the left a lot and it hurts oh gosh I just go for the hot chocolate yes right can I just sit and have hot chocolate not fall I know it&#x27;s true all right so we use this I&#x27;m impressed you&#x27;re doing a gingerbread making party that&#x27;s so fun I do that sometimes with my kids around the holidays but it is so messy the preparation to get all of the candy and yes make the frosting or you can buy kits now that&#x27;s a lot easier I used to make everything homemade I even made like the gingerbread homemade did you really a lot of work Wow yeah that is a lot of work it was a labor of love all of the setup I think having kids is gonna be a lot of work I can tell all right so you say so I said I&#x27;m hosting a little gingerbread party gingerbread house party on Saturday and you said oh that&#x27;s so fun right yes right this is such a great quick warm reaction to a plan yeah I say this a lot oh fun or that&#x27;s so fun and again just a reminder guys we&#x27;re not saying that&#x27;s so funny that would be a different response to a different thing that you&#x27;re saying right you were a joke if I made a joke you could say that right but if I&#x27;m serious and talking about plans then yeah you wouldn&#x27;t want to say that or if it&#x27;s some kind of coincidence maybe we will do another episode of if you ran into a friend I remember once I ran into a friend in the airport in Paris that&#x27;s so funny what are you doing here right a good point we&#x27;ll use it to talk about something being out of the ordinary or a coincidence even if it&#x27;s not actually funny which is why we sometimes hear listeners make this mistake because we don&#x27;t always say funny to mean actually like laughing out loud funny but in this case you want to just say that&#x27;s so fun definitely fun okay and then you said I&#x27;m going ice skating downtown with some friends from college and how did you respond yeah you said that sounds like a blast and this is appropriate right because that&#x27;s very fun that&#x27;s out of the ordinary probably something you don&#x27;t do very often yeah so that&#x27;s appropriate to be like oh that sounds like a blast right we&#x27;re not being sarcasm sarcastic here at all we&#x27;re being genuine right though it&#x27;s interesting because if you hate ice skating and maybe your friend knows you hate ice skating you could maybe be sarcastic be like that sounds like a blast have fun falling 20 times exactly you definitely your tone would need to be really clear that you&#x27;re being sarcastic you really have to you have to change your tone and again in the new year we can do episodes on tone and sarcasm I think we should do that Aubrey what do you think probably yeah I think so absolutely what else yeah and then you said you know I was saying that I was finally taking a Monday off and you said a long weekend how cool yeah so that&#x27;s a great response as well really positive this is amazing how important these are for connection right if you if we read this role play through again and removed all of those responses it&#x27;s so strange if you don&#x27;t respond at all if you don&#x27;t give that sort of positive affirmation to something fun someone told you you&#x27;re doing yeah this is a great way to connect to have those little responses yeah this is a huge connection episode I mean very well said Aubrey it really matters how you respond don&#x27;t leave people hanging it will hurt the relationship right and it makes conversations awkward if someone says something exciting they&#x27;re planning or exciting they just did and either don&#x27;t say anything or you have a really flat response like great or exactly not good they&#x27;re not gonna want to be shows that you either don&#x27;t care or you&#x27;re bored right you&#x27;re implying that you&#x27;re not interested in what they said which can hurt the connection 100% I think we just leave it at that Aubrey because that&#x27;s that&#x27;s what we care about here at all there&#x27;s English is human connection that is the bottom line when it comes to learning English all right great stuff guys be sure to hit the follow button right here on the podcast and if you prefer to watch watch us on video and learn that way go over to YouTube and find all ears English hit subscribe all right good stuff all right talk soon Aubrey you have a good day you too see you next time bye thanks for listening to all ears English would you like to know your English level take our two-minute quiz go to all ears English comm forward slash fluency score and if you believe in connection not perfection then hit subscribe now to make sure you don&#x27;t miss anything see you next time</span></div><div class="translation zh"><span class="lang-label">🇨🇳 中文</span><span class="tsentence" data-sentence="55">哦,真有趣,这太有趣了。 确实如此。 这很有趣。 它是如此的进化 与讽刺有关。 它应该是一个有点一点点 很酷的变异性 在你的交付中只是略微不同 非常非常不同</span></div><div class="translation ja"><span class="lang-label">🇯🇵 日本語</span><span class="tsentence" data-sentence="55">わたしは、正しい言葉が正しい間間間の陰謀がある言葉を用いぐぐぐか悪いだけ間間にする啓幻間間ぼがするするすることが、御正しいおお間間がするがする間間っっって願っった間間の間間言するするがう目じじじ間間心するするするとするする決してがするぬがする  flocks い第間間じじするする  sheep ががする思じじ顔じじをするするする誓間間がするする常間間ようなするするむするする二するするわたしがが間じ間じする外間間するするぐするするたするする必要が述べじじっっんするする).  間,  間鋳するする様間間わたしたちの間間端間間目目じじむするする goats するするり間間戦間間泊ま間間決してするする目間間の子たち間間越えじじぐぐする目門間間祈間間るするするない間間彼らがするする間するするする同じ間間決してするする前間間ろ間間せたするする屋上するするこうするする次するする世々間間輝き間間について間間二つの間間われわれが間間他間間ここ間間望間間これが間間企じじ調じじたい間間全面間間災間間あなたが間間はいる間間 bow 間間食するするこの間間 sackcloth 間間 nameじじ度間間あなたは間間面間間刻間間宿営間間になって間間言われるするする家するする末するするするするする彼がするする前間間すぎするする none するするわけするする中間間あいだ間間おおじじ Peter 間間わたしが間間ひもじじじじじ努めするする still 間間から出て間間そこでするする喜間間カじじうけじじっじじがするぐ決して決して決してじじ決して間間, 御通じじ御間間をする間間するのは間間当じじ第間間奪い去じじることするするもするする迎えするするもするするこうして間間更に間間御する感するする大いなる間間』. 間間わたしたちがするするお間間ただ間間わたしの間間または間間あなたと共に間</span></div><div class="translation ko"><span class="lang-label">🇰🇷 한국어</span><span class="tsentence" data-sentence="55">오, 그게 너무 재미있어요 정확히 그 어떤 의미에 대한 인토네이션은 사르카스마 또는 사르커스마와 상관하지 않습니다 그것은 당신의 배달에서 조금 다른 종류가 되어야 합니다 매우 다른 예 예 예 괜찮아 오브리 우리는 우리의 청취자를위한 몇 가지 더 많은 옵션이 있습니다 그 응답의 첫 번째 어떤 것이 될 것입니다 다음 하나는 네 다음 하나는 얼마나 멋진 내가 이렇게 말할 수 있습니다 때때로 당신이 알고 있다면 누군가와 같은 오, 나는 방금 파리에서 돌아왔을 때 예를 들어 내가 그렇게 될 수 있습니다 오, 얼마나 멋진 그것이 어떻게였는지 예 예, 나는 그것을 조금 다른 느낌이 들어요 조금 조금 다른 느낌 예, 그것은 단지 어떻게 가르쳤다고 하는 방법을 사용하는 방법입니다 얼마나 멋진 얼마나 멋진 그래서 예를 들어 예, 그래서 내가 그냥 필라디로 비행을 예약 할 수 있습니다 몇 가지 너무 멋있어요 예, 얼마나 멋있죠 그리고 당신은 옳습니다</span></div><div class="translation de"><span class="lang-label">🇩🇪 Deutsch</span><span class="tsentence" data-sentence="55">Oh, das ist vielleicht so toll, dass es richtig ist, dass die Intonation zählt mit Sarkasmus oder nicht Sarkasm richtig es sollte ein bisschen anders sein in Ihrer Lieferung ja okay Aubrey wir haben ein paar mehr Optionen für unsere Zuhörer für diese Antwort, was wird die erste sein die nächste ja die nächste ist, wie cool ich sage, manchmal wissen Sie, wenn jemand wie oh ich gerade aus Paris zurückgekommen zum Beispiel könnte ich wie ach wie cool, wie war es ja ja ich mag, dass sie fühlt sich ein wenig anders ein wenig kreativ Ich mag, wie viel Spaß gibt es eine Menge von, wie aufregende Worte könnten Sie hinzufügen, nach dem wie mm-hm ja cool yep und dann in der Linie mit etwas, was wir gelehrt haben, ja rechts und du bist richtig, dass wir sagen, dass etwas wie toll, das toll ist es, dass&#x27;s toll sein könnte es zu sagen, da es so gut aussehen, dass ich denke, dass tolle Ohrringe geben</span></div><div class="translation fr"><span class="lang-label">🇫🇷 Français</span><span class="tsentence" data-sentence="55">Oh c&#x27;est tellement amusant exactement ça importe l&#x27;intonation avec du sarcasm ou pas du sarcasm bien ça devrait être un peu différent dans votre livraison oui ok Aubrey nous avons quelques autres options pour nos auditeurs pour cette réponse ce qui sera le premier le prochain oui le prochain est comment cool je dis ceci parfois vous savez si quelqu&#x27;un est comme oh je viens de revenir de Paris par exemple je pourrais être comme ooh comment était-il oui oui j&#x27;aime celui qui se sent un peu différente un peu créative j&#x27;adore utiliser comment quelque chose comme génial combien par exemple oui donc laissez moi juste réserver mon vol pour la Floride je vais avec quelques amis oh combien cool oui et tu as raison on pourrait dire à quel point il y a beaucoup de choses géniales que t&#x27;aurais pu ajouter quelque chose d&#x27;aussi génial que ça m&#x27;intéressait tellement que j&#x27;ai commencé à penser qu&#x27;il y avait des trucs comme ça</span></div></div>
+        </div>
+
+        <div class="footer">
+            本集英文原文出自 <a href="https://www.allearsenglish.com/fluencyscore" target="_blank" rel="noopener">allearsenglish.com</a>（2026-12-31），各语种译文由机器生成，仅供学习参考。
+        </div>
+    </div>
+
+    <div class="lang-fab" id="langFab"><div class="lang-fab-menu" id="langFabMenu"><button class="lang-fab-item active" data-lang="zh" data-flag="🇨🇳"><span class="f">🇨🇳</span><span class="n">中文</span></button><button class="lang-fab-item" data-lang="ja" data-flag="🇯🇵"><span class="f">🇯🇵</span><span class="n">日本語</span></button><button class="lang-fab-item" data-lang="ko" data-flag="🇰🇷"><span class="f">🇰🇷</span><span class="n">한국어</span></button><button class="lang-fab-item" data-lang="de" data-flag="🇩🇪"><span class="f">🇩🇪</span><span class="n">Deutsch</span></button><button class="lang-fab-item" data-lang="fr" data-flag="🇫🇷"><span class="f">🇫🇷</span><span class="n">Français</span></button></div><button class="lang-fab-btn" id="langFabBtn" aria-label="切换语言">🇨🇳</button></div>
+
+    <script>
+        const audio = document.getElementById('audio');
+        const playPauseBtn = document.getElementById('playPauseBtn');
+        const speedSelect = document.getElementById('speedSelect');
+        const progressEl = document.getElementById('progress');
+        const sentences = document.querySelectorAll('.sentence');
+
+        let currentLang = 'zh';
+        let activeSentenceIndex = -1;
+        let activeParagraph = null;  // 当前亮起的段落，只在段落切换时才滚动页面
+
+        // 格式化时间
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // 更新进度显示
+        function updateProgress() {
+            progressEl.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration || 0)}`;
+        }
+
+        // 预缓存句子时间轴
+        const sentenceTimes = Array.from(sentences, s => ({
+            start: parseFloat(s.dataset.start),
+            end: parseFloat(s.dataset.end),
+        }));
+
+        // 句间空隙超过这个秒数视为广告/无文本片段（实测一集里最长有 30 多秒）
+        const LONG_GAP = 8;
+        let gapMode = false;
+
+        // 高亮当前句子：一旦某句开始就保持高亮，直到下一句开始（不因停顿/时间空隙闪失）
+        function highlightSentence(time) {
+            let newIndex = -1;
+            for (let i = 0; i < sentenceTimes.length; i++) {
+                if (time >= sentenceTimes[i].start) {
+                    newIndex = i;
+                } else {
+                    break;
+                }
+            }
+
+            // 驻留策略只适用于短停顿；长空隙里继续亮着旧句会让读者以为进度坏了，
+            // 此时改亮「下一句所在段落」并标出提示条。必须当前句已读完（再给 1.5s
+            // 余量，句子 end 是按字数估算的）且下一句还远着，才算空隙；否则一句长句
+            // 会被当成空隙，读到哪里就提前报错。
+            const cur = newIndex >= 0 ? sentenceTimes[newIndex] : null;
+            const nxt = newIndex + 1 < sentenceTimes.length ? sentenceTimes[newIndex + 1] : null;
+            const inGap = !!(nxt && (!cur || time > cur.end + 1.5) && nxt.start - time > LONG_GAP);
+
+            // 当前句未变化且空隙状态也没变则什么都不做，保证高亮稳定不闪烁
+            if (newIndex === activeSentenceIndex && inGap === gapMode) return;
+
+            activeSentenceIndex = newIndex;
+            gapMode = inGap;
+
+            sentences.forEach((sent, index) => {
+                sent.classList.toggle('active', index === newIndex && !inGap);
+                sent.classList.toggle('played', index < newIndex || (inGap && index === newIndex));
+            });
+
+            // 译文里正在读的那句同步高亮（与英文句同一 data-sentence）
+            document.querySelectorAll('.tsentence').forEach(t => {
+                const idx = parseInt(t.dataset.sentence, 10);
+                t.classList.toggle('active', idx === newIndex && !inGap);
+                t.classList.toggle('played', idx < newIndex || (inGap && idx === newIndex));
+            });
+
+            // 当前句所在段落整体亮起来（不用 :has()，兼容旧内核）
+            document.querySelectorAll('.paragraph').forEach(p => {
+                p.classList.remove('active');
+                p.classList.remove('gap-next');
+            });
+
+            // 空隙里提前看「要继续的那一句」，正常播放时看当前句
+            const focusIndex = inGap ? newIndex + 1 : newIndex;
+            if (focusIndex !== -1 && sentences[focusIndex]) {
+                const focusSent = sentences[focusIndex];
+                const para = focusSent.closest('.paragraph');
+                if (para) {
+                    if (inGap) para.classList.add('gap-next');
+                    else para.classList.add('active');
+
+                    // 仅在段落切换时滚动，段内句子切换不动页面偏移，避免闪烁
+                    if (para !== activeParagraph) {
+                        focusSent.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        activeParagraph = para;
+                    }
+                }
+            } else {
+                activeParagraph = null;
+            }
+
+            // 翻译不再逐句切换显示，整段可见性由语言标签控制
+        }
+
+        // 播放/暂停
+        playPauseBtn.addEventListener('click', () => {
+            if (audio.paused) {
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            } else {
+                audio.pause();
+                playPauseBtn.textContent = 'Play';
+            }
+        });
+
+        // 速度控制
+        speedSelect.addEventListener('change', () => {
+            audio.playbackRate = parseFloat(speedSelect.value);
+        });
+
+        // 音频时间更新
+        audio.addEventListener('timeupdate', () => {
+            updateProgress();
+            highlightSentence(audio.currentTime);
+        });
+
+        // 音频结束：保留最后一句的高亮，不清除
+        audio.addEventListener('ended', () => {
+            playPauseBtn.textContent = 'Play';
+        });
+
+        // 点击句子跳转
+        sentences.forEach((sent, index) => {
+            sent.addEventListener('click', () => {
+                const start = parseFloat(sent.dataset.start);
+                audio.currentTime = start;
+                audio.play();
+                playPauseBtn.textContent = 'Pause';
+            });
+        });
+
+        // 语言悬浮按钮：点开列出全部语种，选中后收起；按钮可拖动，fixed 不随页面滚动
+        const langFab = document.getElementById('langFab');
+        if (langFab) {
+            const fabBtn = document.getElementById('langFabBtn');
+            const fabMenu = document.getElementById('langFabMenu');
+            const fabItems = Array.from(fabMenu.querySelectorAll('.lang-fab-item'));
+            const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+            // 初始定位到右下角
+            const pad = 16;
+            langFab.style.left = (window.innerWidth - fabBtn.offsetWidth - pad) + 'px';
+            langFab.style.top = (window.innerHeight - fabBtn.offsetHeight - pad) + 'px';
+
+            const openMenu = (open) => {
+                langFab.classList.toggle('open', open);
+                if (!open) return;
+                // 按四周可用空间决定菜单朝哪边展开，避免被屏幕边缘裁掉
+                const r = langFab.getBoundingClientRect();
+                const above = r.top > 280;
+                fabMenu.style.bottom = above ? '62px' : 'auto';
+                fabMenu.style.top = above ? 'auto' : (fabBtn.offsetHeight + 10) + 'px';
+                const leftAlign = (window.innerWidth - r.right) < 170;
+                fabMenu.style.right = leftAlign ? 'auto' : '0';
+                fabMenu.style.left = leftAlign ? '0' : 'auto';
+            };
+
+            const setLang = (lang, flag) => {
+                currentLang = lang;
+                fabItems.forEach(i => i.classList.toggle('active', i.dataset.lang === lang));
+                fabBtn.textContent = flag;
+                updateLanguageVisibility();
+            };
+
+            fabItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    setLang(item.dataset.lang, item.dataset.flag);
+                    openMenu(false);
+                });
+            });
+
+            // 拖动 vs 点击：用位移阈值区分，超过 5px 视为拖动，否则当点击展开/收起
+            let drag = null;
+            fabBtn.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                const r = langFab.getBoundingClientRect();
+                drag = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false };
+                fabBtn.setPointerCapture(e.pointerId);
+            });
+            fabBtn.addEventListener('pointermove', (e) => {
+                if (!drag) return;
+                const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+                if (!drag.moved && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) drag.moved = true;
+                if (drag.moved) {
+                    const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                    langFab.style.left = clamp(drag.left + dx, 4, window.innerWidth - w - 4) + 'px';
+                    langFab.style.top = clamp(drag.top + dy, 4, window.innerHeight - h - 4) + 'px';
+                }
+            });
+            const endDrag = (e) => {
+                if (!drag) return;
+                const moved = drag.moved;
+                drag = null;
+                try { fabBtn.releasePointerCapture(e.pointerId); } catch (err) {}
+                if (!moved) openMenu(!langFab.classList.contains('open'));
+            };
+            fabBtn.addEventListener('pointerup', endDrag);
+            fabBtn.addEventListener('pointercancel', () => { drag = null; });
+
+            // 点菜单外任意处收起
+            document.addEventListener('click', (e) => {
+                if (!langFab.contains(e.target)) openMenu(false);
+            });
+            // 视口变化时把按钮拉回可视范围，避免拖到窗口外后找不回
+            window.addEventListener('resize', () => {
+                const w = fabBtn.offsetWidth, h = fabBtn.offsetHeight;
+                langFab.style.left = clamp(parseFloat(langFab.style.left) || 0, 4, window.innerWidth - w - 4) + 'px';
+                langFab.style.top = clamp(parseFloat(langFab.style.top) || 0, 4, window.innerHeight - h - 4) + 'px';
+            });
+        }
+
+        function updateLanguageVisibility() {
+            // 只显示当前选中语言的整段译文（段落级），英文原文始终可见
+            document.querySelectorAll('.translation').forEach(trans => {
+                const lang = trans.classList[1]; // 第二个 class 是语言码
+                trans.classList.toggle('visible', currentLang !== 'en' && lang === currentLang);
+            });
+        }
+
+        // 初始化
+        updateLanguageVisibility();
+        audio.addEventListener('loadedmetadata', updateProgress);
+    </script>
+    <style id="audio-multi-source-style">
+    .audio-status {
+        display: none;
+        margin-top: 8px;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #8a8f99;
+        word-break: break-all;
+    }
+
+    .audio-status.show {
+        display: block;
+    }
+
+    .audio-status.error {
+        color: #c0392b;
+    }
+    </style>
+<script id="audio-multi-source">
+(function () {
+    // 候选按序尝试：raw 直连最快但逐次随机超时，Pages 稳但实测只有约 10KB/s，
+    // 对象存储接上后排在最前。三个源的失效方式不同，所以要逐个退，而不是只挂一条。
+    var CANDIDATES = ["https://raw.githubusercontent.com/yaojgielts/ielts-site/main/audio/2026-12-31-aee-2749-thats-so-fun-3-ways-to-share-excitement-in.mp3", "https://yaojgielts.github.io/ielts-site/audio/2026-12-31-aee-2749-thats-so-fun-3-ways-to-share-excitement-in.mp3"];
+    var audio = document.getElementById('audio');
+    if (!audio) return;
+
+    var box = document.getElementById('audioStatus');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'audioStatus';
+        box.setAttribute('role', 'status');
+        (audio.parentNode || document.body).appendChild(box);
+    }
+
+    // 只做头部与首帧的按需取数：整集 64kbps 约 8.5MB，开页就全量预拉会把
+    // 下行流量白烧在没点播放的人身上。
+    audio.preload = 'metadata';
+
+    // 挂死的连接既不触发 error 也不触发 end，只能靠计时判定。首字节给 25s：实测 raw
+    // 成功返回时最慢到过 23.6s，设 12s 会把本来能通的源主动判死（第一版就是这么写的）。
+    // 之后每收到一次 progress 就续期，所以慢但还在收字的源不会被掐。
+    var LOAD_TIMEOUT = 25000;
+    var idx = -1;
+    var timer = null;
+    var resumeAt = 0;
+    var wasPlaying = false;
+
+    function hostOf(u) {
+        try { return new URL(u).hostname; } catch (e) { return u; }
+    }
+
+    function setStatus(text, isError) {
+        box.textContent = text || '';
+        box.className = 'audio-status' + (text ? ' show' : '') + (isError ? ' error' : '');
+    }
+
+    function stopWatchdog() {
+        if (timer) { clearTimeout(timer); timer = null; }
+    }
+
+    function armWatchdog() {
+        stopWatchdog();
+        timer = setTimeout(advance, LOAD_TIMEOUT);
+    }
+
+    function uniqueHosts(list) {
+        var seen = [];
+        list.forEach(function (u) {
+            var h = hostOf(u);
+            if (seen.indexOf(h) < 0) seen.push(h);
+        });
+        return seen;
+    }
+
+    function use(i) {
+        idx = i;
+        audio.src = CANDIDATES[i];
+        audio.load();
+        armWatchdog();
+        setStatus(
+            i === 0
+                ? '正在加载：' + hostOf(CANDIDATES[i])
+                : '第 ' + (i + 1) + '/' + CANDIDATES.length + ' 个源重试：' + hostOf(CANDIDATES[i]),
+            false
+        );
+    }
+
+    function advance() {
+        // 已经拿到元数据说明这份源是活的，之后的卡顿属于正常缓冲，不要再换源
+        if (audio.readyState >= 1) { stopWatchdog(); return; }
+        var next = idx + 1;
+        if (next >= CANDIDATES.length) {
+            stopWatchdog();
+            setStatus(
+                '音频取不到：' + uniqueHosts(CANDIDATES).join('、') + ' 都没有响应，稍后重试或刷新页面。',
+                true
+            );
+            return;
+        }
+        // 换源要保住进度和播放意图，否则听到一半遇到超时的学生会被弹回 0:00
+        resumeAt = audio.currentTime || 0;
+        wasPlaying = !audio.paused;
+        use(next);
+    }
+
+    audio.addEventListener('loadedmetadata', function () {
+        stopWatchdog();
+        setStatus('', false);
+        if (wasPlaying && resumeAt > 0 && isFinite(audio.duration) && resumeAt < audio.duration) {
+            audio.currentTime = resumeAt;
+            audio.play().catch(function () { /* 浏览器可能拒绝自动续播，忽略 */ });
+        }
+        resumeAt = 0;
+        wasPlaying = false;
+    });
+
+    // 硬错误（404/403/连接被重置）走这条，和超时共用同一个退避序列
+    audio.addEventListener('error', advance);
+
+    audio.addEventListener('progress', function () {
+        if (idx >= 0 && audio.readyState === 0) armWatchdog();
+    });
+
+    if (!CANDIDATES.length) {
+        setStatus('本集没有可用的音频地址。', true);
+    } else {
+        use(0);
+    }
+})();
+</script>
+</body>
+</html>
